@@ -28,6 +28,7 @@ func (s Summary) String() string {
 }
 
 // PackageGate — проверка порога для одного пакета.
+
 type PackageGate struct {
 	Package        string       `json:"package"`
 	Coverage       float64      `json:"coverage"`
@@ -45,4 +46,10 @@ type GateResult struct {
 	Overall  Summary                `json:"overall"`
 	Packages map[string]PackageGate `json:"packages,omitempty"`
 	Errors   []string               `json:"errors,omitempty"`
+}
+
+type Lines struct {
+	File      string
+	LineStart int
+	LineEnd   int
 }
