@@ -5,13 +5,14 @@ import (
 	"diff-coverage-gate/pkg/result"
 	"log"
 	"os"
+	"strings"
 
 	"golang.org/x/tools/cover"
 )
 
 type CoverParser struct{}
 
-func (cp *CoverParser) Parse(fileName string) ([]result.Lines, error) {
+func (cp *CoverParser) Parse(fileName string, modulName string) ([]result.Lines, error) {
 
 	info, err := os.Stat(fileName)
 	if err != nil {
@@ -33,7 +34,7 @@ func (cp *CoverParser) Parse(fileName string) ([]result.Lines, error) {
 
 	for _, elem := range profiles {
 		line := result.Lines{
-			File: elem.FileName,
+			File: getNormalizedName(elem.FileName, modulName),
 		}
 
 		for _, innerElem := range elem.Blocks {
@@ -45,7 +46,7 @@ func (cp *CoverParser) Parse(fileName string) ([]result.Lines, error) {
 				lines = append(lines, line)
 
 				line = result.Lines{
-					File: elem.FileName,
+					File: getNormalizedName(elem.FileName, modulName),
 				}
 			}
 
@@ -53,4 +54,9 @@ func (cp *CoverParser) Parse(fileName string) ([]result.Lines, error) {
 	}
 
 	return lines, nil
+}
+
+func getNormalizedName(name, modulName string) string {
+	suff := modulName + "/"
+	return strings.TrimPrefix(name, suff)
 }

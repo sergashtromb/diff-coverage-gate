@@ -26,11 +26,12 @@ func TestCoverParser_Parse(t *testing.T) {
 	}
 
 	tests := []struct {
-		name      string
-		coverData string
-		nonExist  bool
-		want      []result.Lines
-		wantErr   bool
+		name       string
+		coverData  string
+		nonExist   bool
+		moduleName string
+		want       []result.Lines
+		wantErr    bool
 	}{
 		{
 			name: "single file with covered and uncovered blocks",
@@ -133,6 +134,70 @@ file.go:bad_line_format 1 1
 			wantErr: true,
 		},
 		{
+			name:       "full import path internal/service/auth.go",
+			moduleName: "github.com/example/app",
+			coverData: `mode: set
+github.com/example/app/internal/service/auth.go:10.42,14.16 3 1
+github.com/example/app/internal/service/auth.go:14.16,16.3 1 0
+github.com/example/app/internal/service/auth.go:18.2,22.2 3 0
+`,
+			want: []result.Lines{
+				{File: "internal/service/auth.go", LineStart: 10, LineEnd: 14},
+			},
+		},
+		{
+			name:       "full import path internal/service/user.go",
+			moduleName: "github.com/example/app",
+			coverData: `mode: set
+github.com/example/app/internal/service/user.go:12.45,15.2 2 1
+github.com/example/app/internal/service/user.go:17.56,19.16 2 1
+github.com/example/app/internal/service/user.go:19.16,21.3 1 0
+github.com/example/app/internal/service/user.go:23.2,26.18 3 1
+github.com/example/app/internal/service/user.go:26.18,28.3 1 1
+github.com/example/app/internal/service/user.go:30.2,30.14 1 1
+`,
+			want: []result.Lines{
+				{File: "internal/service/user.go", LineStart: 12, LineEnd: 15},
+				{File: "internal/service/user.go", LineStart: 17, LineEnd: 19},
+				{File: "internal/service/user.go", LineStart: 23, LineEnd: 26},
+				{File: "internal/service/user.go", LineStart: 26, LineEnd: 28},
+				{File: "internal/service/user.go", LineStart: 30, LineEnd: 30},
+			},
+		},
+		{
+			name:       "full import path internal/repository/postgres.go",
+			moduleName: "github.com/example/app",
+			coverData: `mode: set
+github.com/example/app/internal/repository/postgres.go:25.60,32.2 5 1
+`,
+			want: []result.Lines{
+				{File: "internal/repository/postgres.go", LineStart: 25, LineEnd: 32},
+			},
+		},
+		{
+			name:       "full import path pkg/utils/hash.go",
+			moduleName: "github.com/example/app",
+			coverData: `mode: set
+github.com/example/app/pkg/utils/hash.go:8.32,12.2 3 1
+`,
+			want: []result.Lines{
+				{File: "pkg/utils/hash.go", LineStart: 8, LineEnd: 12},
+			},
+		},
+		{
+			name:       "full import path mixed with short path",
+			moduleName: "github.com/example/app",
+			coverData: `mode: set
+github.com/example/app/internal/service/auth.go:10.42,14.16 3 1
+auth.go:20.1,22.3 1 1
+github.com/example/app/internal/service/user.go:12.45,15.2 2 0
+`,
+			want: []result.Lines{
+				{File: "auth.go", LineStart: 20, LineEnd: 22},
+				{File: "internal/service/auth.go", LineStart: 10, LineEnd: 14},
+			},
+		},
+		{
 			name:     "non-existent file returns error",
 			nonExist: true,
 			wantErr:  true,
@@ -150,7 +215,7 @@ file.go:bad_line_format 1 1
 				filePath = makeCoverFile(t, tt.coverData)
 			}
 
-			got, err := parser.Parse(filePath)
+			got, err := parser.Parse(filePath, tt.moduleName)
 			if (err != nil) != tt.wantErr {
 				t.Fatalf("Parse() error = %v, wantErr %v", err, tt.wantErr)
 			}
