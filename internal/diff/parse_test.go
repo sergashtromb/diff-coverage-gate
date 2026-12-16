@@ -18,7 +18,7 @@ func TestParseGitDiff(t *testing.T) {
 	p := DiffParser{}
 	tests := map[string]struct {
 		diff     string
-		lines    []result.Lines
+		lines    result.Lines
 		isError  bool
 		retError error
 	}{
@@ -35,16 +35,12 @@ index 83db48f..f735c2d 100644
 +	s.logger.Debug("fetching user", "id", id)
  	return s.repo.Find(ctx, id)
  }`,
-			lines: []result.Lines{
-				{
-					File:      "internal/service/user.go",
-					LineStart: 13,
-					LineEnd:   13,
-				},
-				{
-					File:      "internal/service/user.go",
-					LineStart: 15,
-					LineEnd:   15,
+			lines: result.Lines{
+				Ln: map[string][]result.Diap{
+					"internal/service/user.go": {
+						{Start: 13, End: 13},
+						{Start: 15, End: 15},
+					},
 				},
 			},
 		},
@@ -65,11 +61,9 @@ index 0000000..4a91c12
 +	}
 +	return strings.Contains(email, "@")
 +}`,
-			lines: []result.Lines{
-				{
-					File:      "pkg/validator/email.go",
-					LineStart: 1,
-					LineEnd:   10,
+			lines: result.Lines{
+				Ln: map[string][]result.Diap{
+					"pkg/validator/email.go": {{Start: 1, End: 10}},
 				},
 			},
 		},
@@ -83,14 +77,14 @@ index e69de29..0000000
 -#!/bin/bash
 -echo "Syncing..."
 -exit 0`,
-			lines: []result.Lines{},
+			lines: result.Lines{},
 		},
 		"file rename without content changes": {
 			diff: `diff --git a/internal/old_name.go b/internal/new_name.go
 similarity index 100%
 rename from internal/old_name.go
 rename to internal/new_name.go`,
-			lines: []result.Lines{},
+			lines: result.Lines{},
 		},
 		"file rename with content changes": {
 			diff: `diff --git a/internal/old_handler.go b/internal/new_handler.go
@@ -106,11 +100,9 @@ index 1122334..5566778 100644
 +// NewHandler handles incoming requests
  func Handle() {
  }`,
-			lines: []result.Lines{
-				{
-					File:      "internal/new_handler.go",
-					LineStart: 3,
-					LineEnd:   3,
+			lines: result.Lines{
+				Ln: map[string][]result.Diap{
+					"internal/new_handler.go": {{Start: 3, End: 3}},
 				},
 			},
 		},
@@ -125,7 +117,7 @@ index 1234567..89abcde 100644
 +	Env  string
 +	Debug bool
  }
- 
+
 @@ -22,5 +24,6 @@ func Load() *Config {
  	return &Config{
  		Host: "localhost",
@@ -133,16 +125,12 @@ index 1234567..89abcde 100644
 +		Env:  "prod",
  	}
  }`,
-			lines: []result.Lines{
-				{
-					File:      "internal/config/config.go",
-					LineStart: 7,
-					LineEnd:   8,
-				},
-				{
-					File:      "internal/config/config.go",
-					LineStart: 27,
-					LineEnd:   27,
+			lines: result.Lines{
+				Ln: map[string][]result.Diap{
+					"internal/config/config.go": {
+						{Start: 7, End: 8},
+						{Start: 27, End: 27},
+					},
 				},
 			},
 		},
@@ -165,16 +153,10 @@ index ccc3333..ddd4444 100644
 +
 +func (a *App) Shutdown() {
 +}`,
-			lines: []result.Lines{
-				{
-					File:      "cmd/app/main.go",
-					LineStart: 12,
-					LineEnd:   12,
-				},
-				{
-					File:      "internal/app/app.go",
-					LineStart: 21,
-					LineEnd:   23,
+			lines: result.Lines{
+				Ln: map[string][]result.Diap{
+					"cmd/app/main.go":     {{Start: 12, End: 12}},
+					"internal/app/app.go": {{Start: 21, End: 23}},
 				},
 			},
 		},
@@ -186,11 +168,9 @@ index 1111111..2222222 100644
 @@ -1 +1 @@
 -1.0.0
 +1.0.1`,
-			lines: []result.Lines{
-				{
-					File:      "VERSION",
-					LineStart: 1,
-					LineEnd:   1,
+			lines: result.Lines{
+				Ln: map[string][]result.Diap{
+					"VERSION": {{Start: 1, End: 1}},
 				},
 			},
 		},
@@ -206,11 +186,9 @@ index 3333333..4444444 100644
 +New description
 +Added details
 \ No newline at end of file`,
-			lines: []result.Lines{
-				{
-					File:      "README.md",
-					LineStart: 2,
-					LineEnd:   3,
+			lines: result.Lines{
+				Ln: map[string][]result.Diap{
+					"README.md": {{Start: 2, End: 3}},
 				},
 			},
 		},
@@ -225,23 +203,23 @@ index 5555555..6666666 100644
 -	// another comment
  	return s
  }`,
-			lines: []result.Lines{},
+			lines: result.Lines{},
 		},
 		"binary file changed": {
 			diff: `diff --git a/assets/logo.png b/assets/logo.png
 index 7777777..8888888 100644
 Binary files a/assets/logo.png and b/assets/logo.png differ`,
-			lines: []result.Lines{},
+			lines: result.Lines{},
 		},
 		"file mode change only": {
 			diff: `diff --git a/scripts/deploy.sh b/scripts/deploy.sh
 old mode 100644
 new mode 100755`,
-			lines: []result.Lines{},
+			lines: result.Lines{},
 		},
 		"empty diff return error": {
 			diff:     "",
-			lines:    []result.Lines{},
+			lines:    result.Lines{},
 			isError:  true,
 			retError: result.ErrInvalidArgs,
 		},
@@ -249,7 +227,6 @@ new mode 100755`,
 
 	for name, tc := range tests {
 		t.Run(name, func(t *testing.T) {
-			countElem := len(tc.lines)
 			res, err := p.Parse(tc.diff)
 			if tc.isError {
 				if err != tc.retError {
@@ -259,22 +236,28 @@ new mode 100755`,
 				if err != nil {
 					t.Errorf("fail test err:%v", err)
 				}
-				if countElem != len(res) {
-					t.Errorf("fail test want elems %v have %v", countElem, len(res))
+				if len(tc.lines.Ln) != len(res.Ln) {
+					t.Errorf("fail test want %d files have %d", len(tc.lines.Ln), len(res.Ln))
 				}
-				for _, elem := range tc.lines {
-					find := false
-					for _, inElem := range res {
-						if elem.File == inElem.File && elem.LineStart == inElem.LineStart && elem.LineEnd == inElem.LineEnd {
-							find = true
-							break
-						}
+				for file, expectedDiaps := range tc.lines.Ln {
+					actualDiaps, ok := res.Ln[file]
+					if !ok {
+						t.Errorf("fail test file %q not found in result", file)
+						continue
 					}
-					if !find {
-						t.Error("fail test arrays dont equal")
+					if len(expectedDiaps) != len(actualDiaps) {
+						t.Errorf("fail test file %q want %d diap have %d", file, len(expectedDiaps), len(actualDiaps))
+						continue
+					}
+					for i, exp := range expectedDiaps {
+						act := actualDiaps[i]
+						if exp.Start != act.Start || exp.End != act.End {
+							t.Errorf("fail test file %q diap[%d] want {%d-%d} have {%d-%d}", file, i, exp.Start, exp.End, act.Start, act.End)
+						}
 					}
 				}
 			}
 		})
 	}
+
 }

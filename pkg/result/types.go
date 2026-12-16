@@ -49,7 +49,10 @@ type GateResult struct {
 }
 
 type Lines struct {
-	File      string
-	LineStart int
-	LineEnd   int
+	Ln map[string][]Diap
+}
+
+type Diap struct {
+	Start int
+	End   int
 }

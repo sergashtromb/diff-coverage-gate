@@ -22,50 +22,59 @@ func (p *DiffParser) GetDiff() string {
 	return string(bt)
 }
 
-func (p *DiffParser) Parse(diff string) ([]res.Lines, error) {
+func (p *DiffParser) Parse(diff string) (res.Lines, error) {
 
 	if strings.TrimSpace(diff) == "" {
-		return nil, res.ErrInvalidArgs
+		return res.Lines{}, res.ErrInvalidArgs
 	}
 
 	result, err := diffparser.Parse(diff)
 	if err != nil {
 		log.Printf("fail parse diff, err:%v", err)
-		return nil, err
+		return res.Lines{}, err
 	}
 
-	lines := []res.Lines{}
+	lines := res.Lines{
+		Ln: make(map[string][]res.Diap),
+	}
+
 	for _, elem := range result.Files {
+
+		if elem.NewName == "" {
+			continue
+		}
+
 		for _, innerElem := range elem.Hunks {
 
 			diap := 0
-			newLines := res.Lines{
-				File: elem.NewName,
+			_, ok := lines.Ln[elem.NewName]
+			if !ok {
+				lines.Ln[elem.NewName] = make([]res.Diap, 0)
 			}
+			currDiap := res.Diap{}
 			for _, changedLine := range innerElem.NewRange.Lines {
 
 				if changedLine.Mode == diffparser.ADDED {
 					if diap == 0 {
 						diap = changedLine.Number
-						newLines.LineStart = diap
+						currDiap.Start = diap
+
 					} else {
 						diap++
 					}
 				} else {
 					if diap != 0 {
-						newLines.LineEnd = diap
-						lines = append(lines, newLines)
-						newLines = res.Lines{
-							File: elem.NewName,
-						}
+						currDiap.End = diap
+						lines.Ln[elem.NewName] = append(lines.Ln[elem.NewName], currDiap)
+						currDiap = res.Diap{}
 						diap = 0
 					}
 				}
 			}
 
 			if diap != 0 {
-				newLines.LineEnd = diap
-				lines = append(lines, newLines)
+				currDiap.End = diap
+				lines.Ln[elem.NewName] = append(lines.Ln[elem.NewName], currDiap)
 			}
 		}
 	}
