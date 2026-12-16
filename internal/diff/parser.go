@@ -36,13 +36,35 @@ func (p *Parser) Parse(diff string) ([]res.Lines, error) {
 	for _, elem := range result.Files {
 		for _, innerElem := range elem.Hunks {
 
-			line := res.Lines{
-				File:      elem.NewName,
-				LineStart: innerElem.NewRange.Start,
-				LineEnd:   innerElem.NewRange.Start + innerElem.NewRange.Length - 1,
+			diap := 0
+			newLines := res.Lines{
+				File: elem.NewName,
+			}
+			for _, changedLine := range innerElem.NewRange.Lines {
+
+				if changedLine.Mode == diffparser.ADDED {
+					if diap == 0 {
+						diap = changedLine.Number
+						newLines.LineStart = diap
+					} else {
+						diap++
+					}
+				} else {
+					if diap != 0 {
+						newLines.LineEnd = diap
+						lines = append(lines, newLines)
+						newLines = res.Lines{
+							File: elem.NewName,
+						}
+						diap = 0
+					}
+				}
 			}
 
-			lines = append(lines, line)
+			if diap != 0 {
+				newLines.LineEnd = diap
+				lines = append(lines, newLines)
+			}
 		}
 	}
 
