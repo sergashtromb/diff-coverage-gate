@@ -15,7 +15,7 @@ const (
 )
 
 func TestParseGitDiff(t *testing.T) {
-	p := Parser{}
+	p := DiffParser{}
 	tests := map[string]struct {
 		diff     string
 		lines    []result.Lines

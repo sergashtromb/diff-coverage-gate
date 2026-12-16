@@ -1,3 +1,4 @@
+// Файл отвечает за парсинг различий из файлов
 package diff
 
 import (
@@ -9,9 +10,9 @@ import (
 	"github.com/waigani/diffparser"
 )
 
-type Parser struct{}
+type DiffParser struct{}
 
-func (p *Parser) GetDiff() string {
+func (p *DiffParser) GetDiff() string {
 	diff := exec.Command("git", "diff", "-w", "--ignore-blank-lines", "--diff-filter=AM")
 	bt, err := diff.Output()
 	if err != nil {
@@ -21,7 +22,7 @@ func (p *Parser) GetDiff() string {
 	return string(bt)
 }
 
-func (p *Parser) Parse(diff string) ([]res.Lines, error) {
+func (p *DiffParser) Parse(diff string) ([]res.Lines, error) {
 
 	if strings.TrimSpace(diff) == "" {
 		return nil, res.ErrInvalidArgs
@@ -29,7 +30,8 @@ func (p *Parser) Parse(diff string) ([]res.Lines, error) {
 
 	result, err := diffparser.Parse(diff)
 	if err != nil {
-		log.Fatalf("fail parse diff, err:%v", err)
+		log.Printf("fail parse diff, err:%v", err)
+		return nil, err
 	}
 
 	lines := []res.Lines{}
