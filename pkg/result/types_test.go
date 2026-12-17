@@ -1,277 +1,211 @@
 package result
 
-import "testing"
+import (
+	"sort"
+	"testing"
+)
 
-func TestLinesContains(t *testing.T) {
-	t.Run("all ranges contained — returns true and empty Lines", func(t *testing.T) {
-		l := Lines{
-			Ln: map[string][]Diap{
-				"file.go": {{Start: 1, End: 10}},
-			},
-		}
+func TestNewLines(t *testing.T) {
+	l := NewLines()
 
-		newLines := Lines{
-			Ln: map[string][]Diap{
-				"file.go": {{Start: 3, End: 5}},
-			},
-		}
+	if l.m == nil {
+		t.Fatal("NewLines returned Lines with nil map")
+	}
 
-		passed, missing := l.Contains(newLines)
-		if !passed {
-			t.Error("expected passed == true")
-		}
-		if len(missing.Ln) != 0 {
-			t.Errorf("expected empty Lines, got %+v", missing)
-		}
+	if len(l.m) != 0 {
+		t.Fatalf("expected empty map, got %d entries", len(l.m))
+	}
+}
+
+func TestLines_Add(t *testing.T) {
+	l := NewLines()
+
+	l.Add("file.go", 10, Covered)
+	l.Add("file.go", 20, Uncovered)
+	l.Add("file2.go", 5, NotInstrumented)
+
+	s, ok := l.Get("file.go", 10)
+	if !ok || s != Covered {
+		t.Errorf("expected Covered, got %s, %v", s, ok)
+	}
+
+	s, ok = l.Get("file.go", 20)
+	if !ok || s != Uncovered {
+		t.Errorf("expected Uncovered, got %s, %v", s, ok)
+	}
+
+	s, ok = l.Get("file2.go", 5)
+	if !ok || s != NotInstrumented {
+		t.Errorf("expected NotInstrumented, got %s, %v", s, ok)
+	}
+}
+
+func TestLines_Add_Overwrite(t *testing.T) {
+	l := NewLines()
+
+	l.Add("file.go", 10, Covered)
+	l.Add("file.go", 10, Uncovered)
+
+	s, ok := l.Get("file.go", 10)
+	if !ok || s != Uncovered {
+		t.Errorf("expected Uncovered (overwritten), got %s, %v", s, ok)
+	}
+}
+
+func TestLines_Get_NotFound(t *testing.T) {
+	l := NewLines()
+
+	// nonexistent file
+	s, ok := l.Get("no.go", 1)
+	if ok || s != Empty {
+		t.Errorf("expected Empty, false for nonexistent file, got %s, %v", s, ok)
+	}
+
+	// existing file, nonexistent line
+	l.Add("file.go", 10, Covered)
+	s, ok = l.Get("file.go", 99)
+	if ok || s != Empty {
+		t.Errorf("expected Empty, false for nonexistent line, got %s, %v", s, ok)
+	}
+}
+
+func TestLines_ForEach(t *testing.T) {
+	l := NewLines()
+
+	l.Add("a.go", 1, Covered)
+	l.Add("a.go", 2, Uncovered)
+	l.Add("b.go", 3, Empty)
+
+	type entry struct {
+		name   string
+		line   int
+		status Status
+	}
+
+	var got []entry
+	l.ForEach(func(name string, line int, status Status) {
+		got = append(got, entry{name, line, status})
 	})
 
-	t.Run("key missing in source — skipped (returns true)", func(t *testing.T) {
-		l := Lines{
-			Ln: map[string][]Diap{},
-		}
+	if len(got) != 3 {
+		t.Fatalf("expected 3 entries, got %d", len(got))
+	}
 
-		newLines := Lines{
-			Ln: map[string][]Diap{
-				"file.go": {{Start: 1, End: 5}},
-			},
+	// Sort for deterministic comparison
+	sort.Slice(got, func(i, j int) bool {
+		if got[i].name != got[j].name {
+			return got[i].name < got[j].name
 		}
-
-		// Contains iterates over l.Ln keys; if l has no keys, nothing to check
-		passed, _ := l.Contains(newLines)
-		if !passed {
-			t.Error("expected passed == true (no source keys to check)")
-		}
+		return got[i].line < got[j].line
 	})
 
-	t.Run("range partially outside — returns false with uncovered", func(t *testing.T) {
-		l := Lines{
-			Ln: map[string][]Diap{
-				"file.go": {{Start: 1, End: 5}},
-			},
-		}
+	expected := []entry{
+		{"a.go", 1, Covered},
+		{"a.go", 2, Uncovered},
+		{"b.go", 3, Empty},
+	}
 
-		newLines := Lines{
-			Ln: map[string][]Diap{
-				"file.go": {{Start: 3, End: 10}},
-			},
+	for i, exp := range expected {
+		if got[i].name != exp.name || got[i].line != exp.line || got[i].status != exp.status {
+			t.Errorf("entry[%d]: expected %+v, got %+v", i, exp, got[i])
 		}
+	}
+}
 
-		passed, missing := l.Contains(newLines)
-		if passed {
-			t.Error("expected passed == false")
-		}
-		if len(missing.Ln) != 1 {
-			t.Fatalf("expected 1 key in missing, got %d", len(missing.Ln))
-		}
-		missingDiaps := missing.Ln["file.go"]
-		if len(missingDiaps) != 1 {
-			t.Fatalf("expected 1 missing diap, got %d", len(missingDiaps))
-		}
-		if missingDiaps[0].Start != 3 || missingDiaps[0].End != 10 {
-			t.Errorf("unexpected missing diap: %+v", missingDiaps[0])
-		}
+func TestLines_ForEach_Empty(t *testing.T) {
+	l := NewLines()
+
+	called := false
+	l.ForEach(func(string, int, Status) {
+		called = true
 	})
 
-	t.Run("multiple files, all contained", func(t *testing.T) {
-		l := Lines{
-			Ln: map[string][]Diap{
-				"file_a.go": {{Start: 1, End: 20}},
-				"file_b.go": {{Start: 5, End: 15}},
-			},
+	if called {
+		t.Error("ForEach should not call callback on empty Lines")
+	}
+}
+
+func TestLines_StatusConstants(t *testing.T) {
+	// Verify all status constants have expected string values
+	tests := []struct {
+		s      Status
+		expect string
+	}{
+		{Covered, "covered"},
+		{Uncovered, "uncovered"},
+		{NotInstrumented, "not_instrumented"},
+		{Empty, "empty"},
+	}
+
+	for _, tt := range tests {
+		if string(tt.s) != tt.expect {
+			t.Errorf("Status %q != %q", tt.s, tt.expect)
+		}
+	}
+}
+
+func TestLines_MultipleLinesSameFile(t *testing.T) {
+	l := NewLines()
+
+	// Add many lines to one file
+	for i := 1; i <= 100; i++ {
+		if i%2 == 0 {
+			l.Add("big.go", i, Covered)
+		} else {
+			l.Add("big.go", i, Uncovered)
+		}
+	}
+
+	// Verify all lines
+	for i := 1; i <= 100; i++ {
+		expected := Covered
+		if i%2 != 0 {
+			expected = Uncovered
 		}
 
-		newLines := Lines{
-			Ln: map[string][]Diap{
-				"file_a.go": {{Start: 5, End: 10}},
-				"file_b.go": {{Start: 6, End: 14}},
-			},
+		s, ok := l.Get("big.go", i)
+		if !ok || s != expected {
+			t.Errorf("line %d: expected %s, got %s, %v", i, expected, s, ok)
 		}
+	}
 
-		passed, missing := l.Contains(newLines)
-		if !passed {
-			t.Error("expected passed == true")
-		}
-		if len(missing.Ln) != 0 {
-			t.Errorf("expected empty Lines, got %+v", missing)
-		}
+	// Verify count via ForEach
+	count := 0
+	l.ForEach(func(string, int, Status) {
+		count++
 	})
 
-	t.Run("multiple ranges in one file, some not contained", func(t *testing.T) {
-		l := Lines{
-			Ln: map[string][]Diap{
-				"file.go": {
-					{Start: 1, End: 5},
-					{Start: 10, End: 20},
-				},
-			},
-		}
+	if count != 100 {
+		t.Errorf("expected 100 entries, got %d", count)
+	}
+}
 
-		newLines := Lines{
-			Ln: map[string][]Diap{
-				"file.go": {
-					{Start: 2, End: 4},   // contained in [1,5]
-					{Start: 7, End: 9},   // NOT contained
-					{Start: 12, End: 15}, // contained in [10,20]
-				},
-			},
-		}
+func TestLines_IterationOrderNotGuaranteed(t *testing.T) {
+	l := NewLines()
 
-		passed, missing := l.Contains(newLines)
-		if passed {
-			t.Error("expected passed == false")
-		}
-		if len(missing.Ln) != 1 {
-			t.Fatalf("expected 1 key in missing, got %d", len(missing.Ln))
-		}
-		missingDiaps := missing.Ln["file.go"]
-		if len(missingDiaps) != 1 {
-			t.Fatalf("expected 1 missing diap, got %d", len(missingDiaps))
-		}
-		if missingDiaps[0].Start != 7 || missingDiaps[0].End != 9 {
-			t.Errorf("unexpected missing diap: %+v", missingDiaps[0])
-		}
-	})
+	l.Add("f.go", 1, Covered)
+	l.Add("f.go", 2, Uncovered)
+	l.Add("f.go", 3, Empty)
 
-	t.Run("newLines has extra key not in source — extra key is skipped", func(t *testing.T) {
-		l := Lines{
-			Ln: map[string][]Diap{
-				"file_a.go": {{Start: 1, End: 5}},
-			},
-		}
+	// Run ForEach multiple times and verify all entries are always present
+	// (but order may vary since map iteration is not ordered)
+	for run := 0; run < 10; run++ {
+		seen := make(map[int]Status)
+		l.ForEach(func(_ string, line int, status Status) {
+			seen[line] = status
+		})
 
-		newLines := Lines{
-			Ln: map[string][]Diap{
-				"file_a.go": {{Start: 2, End: 3}},
-				"file_b.go": {{Start: 1, End: 5}},
-			},
+		if len(seen) != 3 {
+			t.Fatalf("run %d: expected 3 entries, got %d", run, len(seen))
 		}
-
-		// file_b.go is in newLines but not in l — skipped, only shared keys checked
-		passed, _ := l.Contains(newLines)
-		if !passed {
-			t.Error("expected passed == true (file_b.go skipped, file_a.go contained)")
+		if seen[1] != Covered {
+			t.Errorf("run %d: line 1 = %s, want Covered", run, seen[1])
 		}
-	})
-
-	t.Run("empty source — returns true (nothing to check)", func(t *testing.T) {
-		l := Lines{
-			Ln: map[string][]Diap{},
+		if seen[2] != Uncovered {
+			t.Errorf("run %d: line 2 = %s, want Uncovered", run, seen[2])
 		}
-
-		newLines := Lines{
-			Ln: map[string][]Diap{
-				"file.go": {{Start: 1, End: 5}},
-			},
+		if seen[3] != Empty {
+			t.Errorf("run %d: line 3 = %s, want Empty", run, seen[3])
 		}
-
-		// No keys in l — loop body never executes, returns true
-		passed, _ := l.Contains(newLines)
-		if !passed {
-			t.Error("expected passed == true (no source keys)")
-		}
-	})
-
-	t.Run("exact match — returns true", func(t *testing.T) {
-		l := Lines{
-			Ln: map[string][]Diap{
-				"file.go": {{Start: 1, End: 10}},
-			},
-		}
-
-		newLines := Lines{
-			Ln: map[string][]Diap{
-				"file.go": {{Start: 1, End: 10}},
-			},
-		}
-
-		passed, missing := l.Contains(newLines)
-		if !passed {
-			t.Error("expected passed == true")
-		}
-		if len(missing.Ln) != 0 {
-			t.Error("expected empty Lines")
-		}
-	})
-
-	t.Run("newLines empty — returns true", func(t *testing.T) {
-		l := Lines{
-			Ln: map[string][]Diap{
-				"file.go": {{Start: 1, End: 10}},
-			},
-		}
-
-		newLines := Lines{
-			Ln: map[string][]Diap{},
-		}
-
-		passed, missing := l.Contains(newLines)
-		if !passed {
-			t.Error("expected passed == true")
-		}
-		if len(missing.Ln) != 0 {
-			t.Error("expected empty Lines")
-		}
-	})
-
-	t.Run("both empty — returns true", func(t *testing.T) {
-		l := Lines{
-			Ln: map[string][]Diap{},
-		}
-
-		newLines := Lines{
-			Ln: map[string][]Diap{},
-		}
-
-		passed, missing := l.Contains(newLines)
-		if !passed {
-			t.Error("expected passed == true")
-		}
-		if len(missing.Ln) != 0 {
-			t.Error("expected empty Lines")
-		}
-	})
-
-	t.Run("range boundary equality — Start matches, End exceeds", func(t *testing.T) {
-		l := Lines{
-			Ln: map[string][]Diap{
-				"file.go": {{Start: 5, End: 10}},
-			},
-		}
-
-		newLines := Lines{
-			Ln: map[string][]Diap{
-				"file.go": {{Start: 5, End: 15}},
-			},
-		}
-
-		passed, missing := l.Contains(newLines)
-		if passed {
-			t.Error("expected passed == false")
-		}
-		if len(missing.Ln) != 1 {
-			t.Error("expected missing range")
-		}
-	})
-
-	t.Run("range boundary equality — Start before, End matches", func(t *testing.T) {
-		l := Lines{
-			Ln: map[string][]Diap{
-				"file.go": {{Start: 5, End: 10}},
-			},
-		}
-
-		newLines := Lines{
-			Ln: map[string][]Diap{
-				"file.go": {{Start: 1, End: 10}},
-			},
-		}
-
-		passed, missing := l.Contains(newLines)
-		if passed {
-			t.Error("expected passed == false")
-		}
-		if len(missing.Ln) != 1 {
-			t.Error("expected missing range")
-		}
-	})
+	}
 }

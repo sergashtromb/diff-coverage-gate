@@ -9,61 +9,50 @@ const (
 	Covered         Status = "covered"
 	Uncovered       Status = "uncovered"
 	NotInstrumented Status = "not_instrumented"
+	Empty           Status = "empty"
 )
 
 type Lines struct {
-	Ln map[string][]Diap
-}
-
-func (l *Lines) Add(name string, diap Diap) {
-	_, ok := l.Ln[name]
-	if ok {
-		l.Ln[name] = append(l.Ln[name], diap)
-	} else {
-		l.Ln[name] = make([]Diap, 0)
-		l.Ln[name] = append(l.Ln[name], diap)
-	}
+	m map[string]map[int]Status
 }
 
 func NewLines() Lines {
-	return Lines{
-		Ln: map[string][]Diap{},
+	return Lines{m: map[string]map[int]Status{}}
+}
+
+func (l *Lines) Add(name string, line int, status Status) {
+
+	_, ok := l.m[name]
+	if ok {
+		l.m[name][line] = status
+	} else {
+		l.m[name] = make(map[int]Status)
+		l.m[name][line] = status
 	}
 }
 
-func (l *Lines) Contains(newLines Lines) (bool, Lines) {
-
-	res := true
-	noRange := NewLines()
-
-	for key, value := range l.Ln {
-
-		data, ok := newLines.Ln[key]
-		if !ok {
-			continue
-		}
-
-		for _, diap := range data {
-			isIn := false
-			for _, trueDiap := range value {
-
-				if trueDiap.Start <= diap.Start && trueDiap.End >= diap.End {
-					isIn = true
-					break
-				}
-			}
-
-			if !isIn {
-				res = false
-				noRange.Add(key, diap)
-			}
-		}
-	}
-
-	return res, noRange
+func (l *Lines) AddSE(name string, line int) {
+	l.Add(name, line, Empty)
 }
 
-type Diap struct {
-	Start int
-	End   int
+func (l *Lines) Get(name string, line int) (Status, bool) {
+	forName, ok := l.m[name]
+	if !ok {
+		return Empty, false
+	}
+
+	stats, ok := forName[line]
+	if !ok {
+		return Empty, false
+	}
+
+	return stats, true
+}
+
+func (l *Lines) ForEach(fn func(name string, line int, status Status)) {
+	for key, data := range l.m {
+		for line, stats := range data {
+			fn(key, line, stats)
+		}
+	}
 }

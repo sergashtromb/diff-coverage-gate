@@ -4,22 +4,38 @@ import (
 	"diff-coverage-gate/pkg/result"
 	"os"
 	"path/filepath"
-	"slices"
 	"testing"
 )
 
 func equalLines(a, b result.Lines) bool {
-	if len(a.Ln) != len(b.Ln) {
+	var aEntries, bEntries []struct {
+		file   string
+		line   int
+		status result.Status
+	}
+
+	a.ForEach(func(f string, l int, s result.Status) {
+		aEntries = append(aEntries, struct {
+			file   string
+			line   int
+			status result.Status
+		}{f, l, s})
+	})
+	b.ForEach(func(f string, l int, s result.Status) {
+		bEntries = append(bEntries, struct {
+			file   string
+			line   int
+			status result.Status
+		}{f, l, s})
+	})
+
+	if len(aEntries) != len(bEntries) {
 		return false
 	}
-	for k, v := range a.Ln {
-		ov, ok := b.Ln[k]
-		if !ok {
-			return false
-		}
-		if !slices.EqualFunc(v, ov, func(a, b result.Diap) bool {
-			return a.Start == b.Start && a.End == b.End
-		}) {
+
+	for _, aE := range aEntries {
+		s, ok := b.Get(aE.file, aE.line)
+		if !ok || s != aE.status {
 			return false
 		}
 	}
@@ -58,14 +74,19 @@ file.go:10.1,12.3 1 1
 file.go:15.1,16.2 1 0
 file.go:20.1,22.4 2 1
 `,
-			want: result.Lines{
-				Ln: map[string][]result.Diap{
-					"file.go": {
-						{Start: 10, End: 12},
-						{Start: 20, End: 22},
-					},
-				},
-			},
+			want: func() result.Lines {
+				l := result.NewLines()
+				for i := 10; i <= 12; i++ {
+					l.Add("file.go", i, result.Covered)
+				}
+				for i := 15; i <= 16; i++ {
+					l.Add("file.go", i, result.Uncovered)
+				}
+				for i := 20; i <= 22; i++ {
+					l.Add("file.go", i, result.Covered)
+				}
+				return l
+			}(),
 		},
 		{
 			name: "all blocks uncovered",
@@ -73,9 +94,16 @@ file.go:20.1,22.4 2 1
 file.go:10.1,12.3 1 0
 file.go:15.1,16.2 1 0
 `,
-			want: result.Lines{
-				Ln: map[string][]result.Diap{},
-			},
+			want: func() result.Lines {
+				l := result.NewLines()
+				for i := 10; i <= 12; i++ {
+					l.Add("file.go", i, result.Uncovered)
+				}
+				for i := 15; i <= 16; i++ {
+					l.Add("file.go", i, result.Uncovered)
+				}
+				return l
+			}(),
 		},
 		{
 			name: "all blocks covered",
@@ -83,14 +111,16 @@ file.go:15.1,16.2 1 0
 file.go:10.1,12.3 1 1
 file.go:15.1,16.2 1 1
 `,
-			want: result.Lines{
-				Ln: map[string][]result.Diap{
-					"file.go": {
-						{Start: 10, End: 12},
-						{Start: 15, End: 16},
-					},
-				},
-			},
+			want: func() result.Lines {
+				l := result.NewLines()
+				for i := 10; i <= 12; i++ {
+					l.Add("file.go", i, result.Covered)
+				}
+				for i := 15; i <= 16; i++ {
+					l.Add("file.go", i, result.Covered)
+				}
+				return l
+			}(),
 		},
 		{
 			name: "multiple blocks in same file mixed coverage",
@@ -100,15 +130,22 @@ service.go:17.56,19.16 2 1
 service.go:19.16,21.3 1 0
 service.go:23.2,26.18 3 1
 `,
-			want: result.Lines{
-				Ln: map[string][]result.Diap{
-					"service.go": {
-						{Start: 12, End: 15},
-						{Start: 17, End: 19},
-						{Start: 23, End: 26},
-					},
-				},
-			},
+			want: func() result.Lines {
+				l := result.NewLines()
+				for i := 12; i <= 15; i++ {
+					l.Add("service.go", i, result.Covered)
+				}
+				for i := 17; i <= 18; i++ {
+					l.Add("service.go", i, result.Covered)
+				}
+				for i := 19; i <= 21; i++ {
+					l.Add("service.go", i, result.Uncovered)
+				}
+				for i := 23; i <= 26; i++ {
+					l.Add("service.go", i, result.Covered)
+				}
+				return l
+			}(),
 		},
 		{
 			name: "duplicate blocks merged across test runs",
@@ -118,13 +155,16 @@ file.go:10.1,12.3 1 2
 file.go:15.1,16.2 1 0
 file.go:15.1,16.2 1 0
 `,
-			want: result.Lines{
-				Ln: map[string][]result.Diap{
-					"file.go": {
-						{Start: 10, End: 12},
-					},
-				},
-			},
+			want: func() result.Lines {
+				l := result.NewLines()
+				for i := 10; i <= 12; i++ {
+					l.Add("file.go", i, result.Covered)
+				}
+				for i := 15; i <= 16; i++ {
+					l.Add("file.go", i, result.Uncovered)
+				}
+				return l
+			}(),
 		},
 		{
 			name: "mode: count",
@@ -132,13 +172,16 @@ file.go:15.1,16.2 1 0
 file.go:10.1,12.3 1 5
 file.go:15.1,16.2 1 0
 `,
-			want: result.Lines{
-				Ln: map[string][]result.Diap{
-					"file.go": {
-						{Start: 10, End: 12},
-					},
-				},
-			},
+			want: func() result.Lines {
+				l := result.NewLines()
+				for i := 10; i <= 12; i++ {
+					l.Add("file.go", i, result.Covered)
+				}
+				for i := 15; i <= 16; i++ {
+					l.Add("file.go", i, result.Uncovered)
+				}
+				return l
+			}(),
 		},
 		{
 			name: "mode: atomic (used with -race)",
@@ -146,21 +189,22 @@ file.go:15.1,16.2 1 0
 file.go:10.1,12.3 1 3
 file.go:15.1,16.2 1 0
 `,
-			want: result.Lines{
-				Ln: map[string][]result.Diap{
-					"file.go": {
-						{Start: 10, End: 12},
-					},
-				},
-			},
+			want: func() result.Lines {
+				l := result.NewLines()
+				for i := 10; i <= 12; i++ {
+					l.Add("file.go", i, result.Covered)
+				}
+				for i := 15; i <= 16; i++ {
+					l.Add("file.go", i, result.Uncovered)
+				}
+				return l
+			}(),
 		},
 		{
 			name: "header only",
 			coverData: `mode: set
 `,
-			want: result.Lines{
-				Ln: map[string][]result.Diap{},
-			},
+			want: result.Lines{},
 		},
 		{
 			name:      "completely empty file",
@@ -187,13 +231,19 @@ github.com/example/app/internal/service/auth.go:10.42,14.16 3 1
 github.com/example/app/internal/service/auth.go:14.16,16.3 1 0
 github.com/example/app/internal/service/auth.go:18.2,22.2 3 0
 `,
-			want: result.Lines{
-				Ln: map[string][]result.Diap{
-					"internal/service/auth.go": {
-						{Start: 10, End: 14},
-					},
-				},
-			},
+			want: func() result.Lines {
+				l := result.NewLines()
+				for i := 10; i <= 13; i++ {
+					l.Add("internal/service/auth.go", i, result.Covered)
+				}
+				for i := 14; i <= 16; i++ {
+					l.Add("internal/service/auth.go", i, result.Uncovered)
+				}
+				for i := 18; i <= 22; i++ {
+					l.Add("internal/service/auth.go", i, result.Uncovered)
+				}
+				return l
+			}(),
 		},
 		{
 			name:       "full import path internal/service/user.go",
@@ -206,17 +256,25 @@ github.com/example/app/internal/service/user.go:23.2,26.18 3 1
 github.com/example/app/internal/service/user.go:26.18,28.3 1 1
 github.com/example/app/internal/service/user.go:30.2,30.14 1 1
 `,
-			want: result.Lines{
-				Ln: map[string][]result.Diap{
-					"internal/service/user.go": {
-						{Start: 12, End: 15},
-						{Start: 17, End: 19},
-						{Start: 23, End: 26},
-						{Start: 26, End: 28},
-						{Start: 30, End: 30},
-					},
-				},
-			},
+			want: func() result.Lines {
+				l := result.NewLines()
+				for i := 12; i <= 15; i++ {
+					l.Add("internal/service/user.go", i, result.Covered)
+				}
+				for i := 17; i <= 18; i++ {
+					l.Add("internal/service/user.go", i, result.Covered)
+				}
+				for i := 19; i <= 21; i++ {
+					l.Add("internal/service/user.go", i, result.Uncovered)
+				}
+				for i := 23; i <= 28; i++ {
+					l.Add("internal/service/user.go", i, result.Covered)
+				}
+				for i := 30; i <= 30; i++ {
+					l.Add("internal/service/user.go", i, result.Covered)
+				}
+				return l
+			}(),
 		},
 		{
 			name:       "full import path internal/repository/postgres.go",
@@ -224,13 +282,13 @@ github.com/example/app/internal/service/user.go:30.2,30.14 1 1
 			coverData: `mode: set
 github.com/example/app/internal/repository/postgres.go:25.60,32.2 5 1
 `,
-			want: result.Lines{
-				Ln: map[string][]result.Diap{
-					"internal/repository/postgres.go": {
-						{Start: 25, End: 32},
-					},
-				},
-			},
+			want: func() result.Lines {
+				l := result.NewLines()
+				for i := 25; i <= 32; i++ {
+					l.Add("internal/repository/postgres.go", i, result.Covered)
+				}
+				return l
+			}(),
 		},
 		{
 			name:       "full import path pkg/utils/hash.go",
@@ -238,13 +296,13 @@ github.com/example/app/internal/repository/postgres.go:25.60,32.2 5 1
 			coverData: `mode: set
 github.com/example/app/pkg/utils/hash.go:8.32,12.2 3 1
 `,
-			want: result.Lines{
-				Ln: map[string][]result.Diap{
-					"pkg/utils/hash.go": {
-						{Start: 8, End: 12},
-					},
-				},
-			},
+			want: func() result.Lines {
+				l := result.NewLines()
+				for i := 8; i <= 12; i++ {
+					l.Add("pkg/utils/hash.go", i, result.Covered)
+				}
+				return l
+			}(),
 		},
 		{
 			name:       "full import path mixed with short path",
@@ -254,16 +312,19 @@ github.com/example/app/internal/service/auth.go:10.42,14.16 3 1
 auth.go:20.1,22.3 1 1
 github.com/example/app/internal/service/user.go:12.45,15.2 2 0
 `,
-			want: result.Lines{
-				Ln: map[string][]result.Diap{
-					"auth.go": {
-						{Start: 20, End: 22},
-					},
-					"internal/service/auth.go": {
-						{Start: 10, End: 14},
-					},
-				},
-			},
+			want: func() result.Lines {
+				l := result.NewLines()
+				for i := 10; i <= 14; i++ {
+					l.Add("internal/service/auth.go", i, result.Covered)
+				}
+				for i := 20; i <= 22; i++ {
+					l.Add("auth.go", i, result.Covered)
+				}
+				for i := 12; i <= 15; i++ {
+					l.Add("internal/service/user.go", i, result.Uncovered)
+				}
+				return l
+			}(),
 		},
 		{
 			name:     "non-existent file returns error",

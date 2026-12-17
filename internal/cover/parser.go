@@ -35,18 +35,18 @@ func (cp *CoverParser) Parse(fileName string, modulName string) (result.Lines, e
 	for _, elem := range profiles {
 
 		normalizeName := getNormalizedName(elem.FileName, modulName)
-
 		for _, innerElem := range elem.Blocks {
+			status := result.Empty
+
 			if innerElem.Count > 0 {
-
-				diap := result.Diap{
-					Start: innerElem.StartLine,
-					End:   innerElem.EndLine,
-				}
-
-				lines.Add(normalizeName, diap)
+				status = result.Covered
+			} else {
+				status = result.Uncovered
 			}
 
+			for i := innerElem.StartLine; i <= innerElem.EndLine; i++ {
+				lines.Add(normalizeName, i, status)
+			}
 		}
 	}
 

@@ -43,34 +43,23 @@ func (p *DiffParser) Parse(diff string) (res.Lines, error) {
 
 		for _, innerElem := range elem.Hunks {
 
-			diap := 0
-			currDiap := res.Diap{}
 			for _, changedLine := range innerElem.NewRange.Lines {
 
-				if changedLine.Mode == diffparser.ADDED {
-					if diap == 0 {
-						diap = changedLine.Number
-						currDiap.Start = diap
-
-					} else {
-						diap++
-					}
-				} else {
-					if diap != 0 {
-						currDiap.End = diap
-						lines.Add(elem.NewName, currDiap)
-						currDiap = res.Diap{}
-						diap = 0
-					}
+				if isComm(changedLine.Content) {
+					continue
 				}
-			}
 
-			if diap != 0 {
-				currDiap.End = diap
-				lines.Add(elem.NewName, currDiap)
+				if changedLine.Mode == diffparser.ADDED {
+					lines.AddSE(elem.NewName, changedLine.Number)
+				}
 			}
 		}
 	}
 
 	return lines, nil
+}
+
+func isComm(line string) bool {
+	n_line := strings.TrimSpace(line)
+	return strings.HasPrefix(n_line, "//")
 }

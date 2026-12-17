@@ -5,20 +5,11 @@ import (
 	"testing"
 )
 
-type FileStatus string
-
-const (
-	StatusModified FileStatus = "M"
-	StatusAdded    FileStatus = "A"
-	StatusDeleted  FileStatus = "D"
-	StatusRenamed  FileStatus = "R"
-)
-
 func TestParseGitDiff(t *testing.T) {
 	p := DiffParser{}
 	tests := map[string]struct {
 		diff     string
-		lines    result.Lines
+		expected result.Lines
 		isError  bool
 		retError error
 	}{
@@ -35,14 +26,12 @@ index 83db48f..f735c2d 100644
 +	s.logger.Debug("fetching user", "id", id)
  	return s.repo.Find(ctx, id)
  }`,
-			lines: result.Lines{
-				Ln: map[string][]result.Diap{
-					"internal/service/user.go": {
-						{Start: 13, End: 13},
-						{Start: 15, End: 15},
-					},
-				},
-			},
+			expected: func() result.Lines {
+				l := result.NewLines()
+				l.AddSE("internal/service/user.go", 13)
+				l.AddSE("internal/service/user.go", 15)
+				return l
+			}(),
 		},
 		"creation of new file": {
 			diff: `diff --git a/pkg/validator/email.go b/pkg/validator/email.go
@@ -61,11 +50,13 @@ index 0000000..4a91c12
 +	}
 +	return strings.Contains(email, "@")
 +}`,
-			lines: result.Lines{
-				Ln: map[string][]result.Diap{
-					"pkg/validator/email.go": {{Start: 1, End: 10}},
-				},
-			},
+			expected: func() result.Lines {
+				l := result.NewLines()
+				for i := 1; i <= 10; i++ {
+					l.AddSE("pkg/validator/email.go", i)
+				}
+				return l
+			}(),
 		},
 		"deletion of existing file": {
 			diff: `diff --git a/scripts/legacy_sync.sh b/scripts/legacy_sync.sh
@@ -77,14 +68,14 @@ index e69de29..0000000
 -#!/bin/bash
 -echo "Syncing..."
 -exit 0`,
-			lines: result.Lines{},
+			expected: result.Lines{},
 		},
 		"file rename without content changes": {
 			diff: `diff --git a/internal/old_name.go b/internal/new_name.go
 similarity index 100%
 rename from internal/old_name.go
 rename to internal/new_name.go`,
-			lines: result.Lines{},
+			expected: result.Lines{},
 		},
 		"file rename with content changes": {
 			diff: `diff --git a/internal/old_handler.go b/internal/new_handler.go
@@ -96,15 +87,11 @@ index 1122334..5566778 100644
 +++ b/internal/new_handler.go
 @@ -1,4 +1,5 @@
  package handler
- 
+
 +// NewHandler handles incoming requests
  func Handle() {
  }`,
-			lines: result.Lines{
-				Ln: map[string][]result.Diap{
-					"internal/new_handler.go": {{Start: 3, End: 3}},
-				},
-			},
+			expected: result.Lines{},
 		},
 		"multiple hunks in single file": {
 			diff: `diff --git a/internal/config/config.go b/internal/config/config.go
@@ -125,14 +112,13 @@ index 1234567..89abcde 100644
 +		Env:  "prod",
  	}
  }`,
-			lines: result.Lines{
-				Ln: map[string][]result.Diap{
-					"internal/config/config.go": {
-						{Start: 7, End: 8},
-						{Start: 27, End: 27},
-					},
-				},
-			},
+			expected: func() result.Lines {
+				l := result.NewLines()
+				l.AddSE("internal/config/config.go", 7)
+				l.AddSE("internal/config/config.go", 8)
+				l.AddSE("internal/config/config.go", 27)
+				return l
+			}(),
 		},
 		"multiple files modified": {
 			diff: `diff --git a/cmd/app/main.go b/cmd/app/main.go
@@ -153,12 +139,14 @@ index ccc3333..ddd4444 100644
 +
 +func (a *App) Shutdown() {
 +}`,
-			lines: result.Lines{
-				Ln: map[string][]result.Diap{
-					"cmd/app/main.go":     {{Start: 12, End: 12}},
-					"internal/app/app.go": {{Start: 21, End: 23}},
-				},
-			},
+			expected: func() result.Lines {
+				l := result.NewLines()
+				l.AddSE("cmd/app/main.go", 12)
+				l.AddSE("internal/app/app.go", 21)
+				l.AddSE("internal/app/app.go", 22)
+				l.AddSE("internal/app/app.go", 23)
+				return l
+			}(),
 		},
 		"single line hunk header without count": {
 			diff: `diff --git a/VERSION b/VERSION
@@ -168,11 +156,11 @@ index 1111111..2222222 100644
 @@ -1 +1 @@
 -1.0.0
 +1.0.1`,
-			lines: result.Lines{
-				Ln: map[string][]result.Diap{
-					"VERSION": {{Start: 1, End: 1}},
-				},
-			},
+			expected: func() result.Lines {
+				l := result.NewLines()
+				l.AddSE("VERSION", 1)
+				return l
+			}(),
 		},
 		"no newline at end of file marker": {
 			diff: `diff --git a/README.md b/README.md
@@ -186,11 +174,12 @@ index 3333333..4444444 100644
 +New description
 +Added details
 \ No newline at end of file`,
-			lines: result.Lines{
-				Ln: map[string][]result.Diap{
-					"README.md": {{Start: 2, End: 3}},
-				},
-			},
+			expected: func() result.Lines {
+				l := result.NewLines()
+				l.AddSE("README.md", 2)
+				l.AddSE("README.md", 3)
+				return l
+			}(),
 		},
 		"only lines deleted in existing file": {
 			diff: `diff --git a/internal/utils/helper.go b/internal/utils/helper.go
@@ -203,23 +192,23 @@ index 5555555..6666666 100644
 -	// another comment
  	return s
  }`,
-			lines: result.Lines{},
+			expected: result.Lines{},
 		},
 		"binary file changed": {
 			diff: `diff --git a/assets/logo.png b/assets/logo.png
 index 7777777..8888888 100644
 Binary files a/assets/logo.png and b/assets/logo.png differ`,
-			lines: result.Lines{},
+			expected: result.Lines{},
 		},
 		"file mode change only": {
 			diff: `diff --git a/scripts/deploy.sh b/scripts/deploy.sh
 old mode 100644
 new mode 100755`,
-			lines: result.Lines{},
+			expected: result.Lines{},
 		},
 		"empty diff return error": {
 			diff:     "",
-			lines:    result.Lines{},
+			expected: result.Lines{},
 			isError:  true,
 			retError: result.ErrInvalidArgs,
 		},
@@ -236,28 +225,22 @@ new mode 100755`,
 				if err != nil {
 					t.Errorf("fail test err:%v", err)
 				}
-				if len(tc.lines.Ln) != len(res.Ln) {
-					t.Errorf("fail test want %d files have %d", len(tc.lines.Ln), len(res.Ln))
-				}
-				for file, expectedDiaps := range tc.lines.Ln {
-					actualDiaps, ok := res.Ln[file]
+				res.ForEach(func(file string, line int, status result.Status) {
+					s, ok := tc.expected.Get(file, line)
 					if !ok {
-						t.Errorf("fail test file %q not found in result", file)
-						continue
+						t.Errorf("fail test unexpected file %q line %d with status %s", file, line, s)
+						return
 					}
-					if len(expectedDiaps) != len(actualDiaps) {
-						t.Errorf("fail test file %q want %d diap have %d", file, len(expectedDiaps), len(actualDiaps))
-						continue
+					if s != result.Empty {
+						t.Errorf("fail test file %q line %d want status %s have %s", file, line, result.Empty, s)
 					}
-					for i, exp := range expectedDiaps {
-						act := actualDiaps[i]
-						if exp.Start != act.Start || exp.End != act.End {
-							t.Errorf("fail test file %q diap[%d] want {%d-%d} have {%d-%d}", file, i, exp.Start, exp.End, act.Start, act.End)
-						}
+				})
+				tc.expected.ForEach(func(file string, line int, status result.Status) {
+					if _, ok := res.Get(file, line); !ok {
+						t.Errorf("fail test missing file %q line %d", file, line)
 					}
-				}
+				})
 			}
 		})
 	}
-
 }
