@@ -12,42 +12,39 @@ import (
 
 type CoverParser struct{}
 
-func (cp *CoverParser) Parse(fileName string, modulName string) ([]result.Lines, error) {
+func (cp *CoverParser) Parse(fileName string, modulName string) (result.Lines, error) {
 
 	info, err := os.Stat(fileName)
 	if err != nil {
 		log.Printf("fail parse cover, file name %v, err:%v", fileName, err)
-		return nil, err
+		return result.Lines{}, err
 	}
 	if info.Size() == 0 {
 		log.Printf("fail parse cover file empty, file name %v", fileName)
-		return nil, result.ErrNoData
+		return result.Lines{}, result.ErrNoData
 	}
 
 	profiles, err := cover.ParseProfiles(fileName)
 	if err != nil {
 		log.Printf("fail parse cover, file name %v, err:%v", fileName, err)
-		return nil, err
+		return result.Lines{}, err
 	}
 
-	lines := make([]result.Lines, 0)
+	lines := result.NewLines()
 
 	for _, elem := range profiles {
-		line := result.Lines{
-			File: getNormalizedName(elem.FileName, modulName),
-		}
+
+		normalizeName := getNormalizedName(elem.FileName, modulName)
 
 		for _, innerElem := range elem.Blocks {
 			if innerElem.Count > 0 {
 
-				line.LineStart = innerElem.StartLine
-				line.LineEnd = innerElem.EndLine
-
-				lines = append(lines, line)
-
-				line = result.Lines{
-					File: getNormalizedName(elem.FileName, modulName),
+				diap := result.Diap{
+					Start: innerElem.StartLine,
+					End:   innerElem.EndLine,
 				}
+
+				lines.Add(normalizeName, diap)
 			}
 
 		}

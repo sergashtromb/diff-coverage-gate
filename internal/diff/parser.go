@@ -34,10 +34,7 @@ func (p *DiffParser) Parse(diff string) (res.Lines, error) {
 		return res.Lines{}, err
 	}
 
-	lines := res.Lines{
-		Ln: make(map[string][]res.Diap),
-	}
-
+	lines := res.NewLines()
 	for _, elem := range result.Files {
 
 		if elem.NewName == "" {
@@ -47,10 +44,6 @@ func (p *DiffParser) Parse(diff string) (res.Lines, error) {
 		for _, innerElem := range elem.Hunks {
 
 			diap := 0
-			_, ok := lines.Ln[elem.NewName]
-			if !ok {
-				lines.Ln[elem.NewName] = make([]res.Diap, 0)
-			}
 			currDiap := res.Diap{}
 			for _, changedLine := range innerElem.NewRange.Lines {
 
@@ -65,7 +58,7 @@ func (p *DiffParser) Parse(diff string) (res.Lines, error) {
 				} else {
 					if diap != 0 {
 						currDiap.End = diap
-						lines.Ln[elem.NewName] = append(lines.Ln[elem.NewName], currDiap)
+						lines.Add(elem.NewName, currDiap)
 						currDiap = res.Diap{}
 						diap = 0
 					}
@@ -74,7 +67,7 @@ func (p *DiffParser) Parse(diff string) (res.Lines, error) {
 
 			if diap != 0 {
 				currDiap.End = diap
-				lines.Ln[elem.NewName] = append(lines.Ln[elem.NewName], currDiap)
+				lines.Add(elem.NewName, currDiap)
 			}
 		}
 	}

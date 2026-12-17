@@ -8,6 +8,24 @@ import (
 	"testing"
 )
 
+func equalLines(a, b result.Lines) bool {
+	if len(a.Ln) != len(b.Ln) {
+		return false
+	}
+	for k, v := range a.Ln {
+		ov, ok := b.Ln[k]
+		if !ok {
+			return false
+		}
+		if !slices.EqualFunc(v, ov, func(a, b result.Diap) bool {
+			return a.Start == b.Start && a.End == b.End
+		}) {
+			return false
+		}
+	}
+	return true
+}
+
 func TestCoverParser_Parse(t *testing.T) {
 	tmpDir := t.TempDir()
 
@@ -30,7 +48,7 @@ func TestCoverParser_Parse(t *testing.T) {
 		coverData  string
 		nonExist   bool
 		moduleName string
-		want       []result.Lines
+		want       result.Lines
 		wantErr    bool
 	}{
 		{
@@ -40,9 +58,13 @@ file.go:10.1,12.3 1 1
 file.go:15.1,16.2 1 0
 file.go:20.1,22.4 2 1
 `,
-			want: []result.Lines{
-				{File: "file.go", LineStart: 10, LineEnd: 12},
-				{File: "file.go", LineStart: 20, LineEnd: 22},
+			want: result.Lines{
+				Ln: map[string][]result.Diap{
+					"file.go": {
+						{Start: 10, End: 12},
+						{Start: 20, End: 22},
+					},
+				},
 			},
 		},
 		{
@@ -51,7 +73,9 @@ file.go:20.1,22.4 2 1
 file.go:10.1,12.3 1 0
 file.go:15.1,16.2 1 0
 `,
-			want: []result.Lines{},
+			want: result.Lines{
+				Ln: map[string][]result.Diap{},
+			},
 		},
 		{
 			name: "all blocks covered",
@@ -59,9 +83,13 @@ file.go:15.1,16.2 1 0
 file.go:10.1,12.3 1 1
 file.go:15.1,16.2 1 1
 `,
-			want: []result.Lines{
-				{File: "file.go", LineStart: 10, LineEnd: 12},
-				{File: "file.go", LineStart: 15, LineEnd: 16},
+			want: result.Lines{
+				Ln: map[string][]result.Diap{
+					"file.go": {
+						{Start: 10, End: 12},
+						{Start: 15, End: 16},
+					},
+				},
 			},
 		},
 		{
@@ -72,10 +100,14 @@ service.go:17.56,19.16 2 1
 service.go:19.16,21.3 1 0
 service.go:23.2,26.18 3 1
 `,
-			want: []result.Lines{
-				{File: "service.go", LineStart: 12, LineEnd: 15},
-				{File: "service.go", LineStart: 17, LineEnd: 19},
-				{File: "service.go", LineStart: 23, LineEnd: 26},
+			want: result.Lines{
+				Ln: map[string][]result.Diap{
+					"service.go": {
+						{Start: 12, End: 15},
+						{Start: 17, End: 19},
+						{Start: 23, End: 26},
+					},
+				},
 			},
 		},
 		{
@@ -86,8 +118,12 @@ file.go:10.1,12.3 1 2
 file.go:15.1,16.2 1 0
 file.go:15.1,16.2 1 0
 `,
-			want: []result.Lines{
-				{File: "file.go", LineStart: 10, LineEnd: 12},
+			want: result.Lines{
+				Ln: map[string][]result.Diap{
+					"file.go": {
+						{Start: 10, End: 12},
+					},
+				},
 			},
 		},
 		{
@@ -96,8 +132,12 @@ file.go:15.1,16.2 1 0
 file.go:10.1,12.3 1 5
 file.go:15.1,16.2 1 0
 `,
-			want: []result.Lines{
-				{File: "file.go", LineStart: 10, LineEnd: 12},
+			want: result.Lines{
+				Ln: map[string][]result.Diap{
+					"file.go": {
+						{Start: 10, End: 12},
+					},
+				},
 			},
 		},
 		{
@@ -106,15 +146,21 @@ file.go:15.1,16.2 1 0
 file.go:10.1,12.3 1 3
 file.go:15.1,16.2 1 0
 `,
-			want: []result.Lines{
-				{File: "file.go", LineStart: 10, LineEnd: 12},
+			want: result.Lines{
+				Ln: map[string][]result.Diap{
+					"file.go": {
+						{Start: 10, End: 12},
+					},
+				},
 			},
 		},
 		{
 			name: "header only",
 			coverData: `mode: set
 `,
-			want: []result.Lines{},
+			want: result.Lines{
+				Ln: map[string][]result.Diap{},
+			},
 		},
 		{
 			name:      "completely empty file",
@@ -141,8 +187,12 @@ github.com/example/app/internal/service/auth.go:10.42,14.16 3 1
 github.com/example/app/internal/service/auth.go:14.16,16.3 1 0
 github.com/example/app/internal/service/auth.go:18.2,22.2 3 0
 `,
-			want: []result.Lines{
-				{File: "internal/service/auth.go", LineStart: 10, LineEnd: 14},
+			want: result.Lines{
+				Ln: map[string][]result.Diap{
+					"internal/service/auth.go": {
+						{Start: 10, End: 14},
+					},
+				},
 			},
 		},
 		{
@@ -156,12 +206,16 @@ github.com/example/app/internal/service/user.go:23.2,26.18 3 1
 github.com/example/app/internal/service/user.go:26.18,28.3 1 1
 github.com/example/app/internal/service/user.go:30.2,30.14 1 1
 `,
-			want: []result.Lines{
-				{File: "internal/service/user.go", LineStart: 12, LineEnd: 15},
-				{File: "internal/service/user.go", LineStart: 17, LineEnd: 19},
-				{File: "internal/service/user.go", LineStart: 23, LineEnd: 26},
-				{File: "internal/service/user.go", LineStart: 26, LineEnd: 28},
-				{File: "internal/service/user.go", LineStart: 30, LineEnd: 30},
+			want: result.Lines{
+				Ln: map[string][]result.Diap{
+					"internal/service/user.go": {
+						{Start: 12, End: 15},
+						{Start: 17, End: 19},
+						{Start: 23, End: 26},
+						{Start: 26, End: 28},
+						{Start: 30, End: 30},
+					},
+				},
 			},
 		},
 		{
@@ -170,8 +224,12 @@ github.com/example/app/internal/service/user.go:30.2,30.14 1 1
 			coverData: `mode: set
 github.com/example/app/internal/repository/postgres.go:25.60,32.2 5 1
 `,
-			want: []result.Lines{
-				{File: "internal/repository/postgres.go", LineStart: 25, LineEnd: 32},
+			want: result.Lines{
+				Ln: map[string][]result.Diap{
+					"internal/repository/postgres.go": {
+						{Start: 25, End: 32},
+					},
+				},
 			},
 		},
 		{
@@ -180,8 +238,12 @@ github.com/example/app/internal/repository/postgres.go:25.60,32.2 5 1
 			coverData: `mode: set
 github.com/example/app/pkg/utils/hash.go:8.32,12.2 3 1
 `,
-			want: []result.Lines{
-				{File: "pkg/utils/hash.go", LineStart: 8, LineEnd: 12},
+			want: result.Lines{
+				Ln: map[string][]result.Diap{
+					"pkg/utils/hash.go": {
+						{Start: 8, End: 12},
+					},
+				},
 			},
 		},
 		{
@@ -192,9 +254,15 @@ github.com/example/app/internal/service/auth.go:10.42,14.16 3 1
 auth.go:20.1,22.3 1 1
 github.com/example/app/internal/service/user.go:12.45,15.2 2 0
 `,
-			want: []result.Lines{
-				{File: "auth.go", LineStart: 20, LineEnd: 22},
-				{File: "internal/service/auth.go", LineStart: 10, LineEnd: 14},
+			want: result.Lines{
+				Ln: map[string][]result.Diap{
+					"auth.go": {
+						{Start: 20, End: 22},
+					},
+					"internal/service/auth.go": {
+						{Start: 10, End: 14},
+					},
+				},
 			},
 		},
 		{
@@ -223,7 +291,7 @@ github.com/example/app/internal/service/user.go:12.45,15.2 2 0
 				return
 			}
 
-			if !slices.Equal(got, tt.want) {
+			if !equalLines(got, tt.want) {
 				t.Errorf("Parse() mismatch:\ngot:  %+v\nwant: %+v", got, tt.want)
 			}
 		})
