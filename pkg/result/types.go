@@ -2,6 +2,8 @@
 // Этот файл содержит агрегирующие типы для отчётов и проверки порогов.
 package result
 
+import "path/filepath"
+
 // Status — статус покрытия изменённой строки.
 type Status string
 
@@ -11,6 +13,11 @@ const (
 	NotInstrumented Status = "not_instrumented"
 	Empty           Status = "empty"
 )
+
+type GlobalStatus struct {
+	GStatus   LinesStatus
+	ByPackage map[string]LinesStatus
+}
 
 type LinesStatus struct {
 	Covered         int
@@ -105,4 +112,67 @@ func (l *Lines) GetStatus() LinesStatus {
 	}
 
 	return lStatus
+}
+
+func (l *Lines) GetStatusByPackage(pack string) LinesStatus {
+
+	cov := 0
+	unCov := 0
+	noInst := 0
+
+	l.ForEach(func(name string, line int, status Status) {
+
+		packFromName := filepath.Dir(name)
+		if pack == packFromName {
+			switch status {
+			case Covered:
+				cov++
+			case Uncovered:
+				unCov++
+			case NotInstrumented:
+				noInst++
+			}
+		}
+
+	})
+
+	chEx := cov + unCov
+	stat := LinesStatus{
+		Covered:         cov,
+		UnCovered:       unCov,
+		NotInstrumented: noInst,
+		ChangeEx:        chEx,
+		CoverPercent: func() int {
+			if cov == 0 || chEx == 0 {
+				return 0
+			}
+
+			return cov * 100 / chEx
+		}(),
+	}
+
+	return stat
+}
+
+func (l *Lines) GetGlobalStatus() GlobalStatus {
+
+	stat := GlobalStatus{
+		GStatus: l.GetStatus(),
+		ByPackage: func() map[string]LinesStatus {
+
+			res := map[string]LinesStatus{}
+
+			l.ForEach(func(name string, line int, status Status) {
+				pack := filepath.Dir(name)
+				_, ok := res[pack]
+				if !ok {
+					res[pack] = l.GetStatusByPackage(pack)
+				}
+			})
+
+			return res
+		}(),
+	}
+
+	return stat
 }

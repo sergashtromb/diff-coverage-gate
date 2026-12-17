@@ -592,3 +592,337 @@ func TestLines_GetStatus(t *testing.T) {
 		})
 	}
 }
+
+func TestLines_GetStatusByPackage(t *testing.T) {
+	tests := []struct {
+		name     string
+		add      []struct {
+			name   string
+			line   int
+			status Status
+		}
+		packagePath string
+		want        LinesStatus
+	}{
+		{
+			name:          "empty lines",
+			packagePath:   "github.com/example/pkg",
+			want: LinesStatus{
+				Covered:         0,
+				UnCovered:       0,
+				NotInstrumented: 0,
+				ChangeEx:        0,
+				CoverPercent:    0,
+			},
+		},
+		{
+			name: "single package all covered",
+			add: []struct {
+				name   string
+				line   int
+				status Status
+			}{
+				{"github.com/example/pkg/a.go", 1, Covered},
+				{"github.com/example/pkg/a.go", 2, Covered},
+				{"github.com/example/pkg/b.go", 1, Covered},
+			},
+			packagePath: "github.com/example/pkg",
+			want: LinesStatus{
+				Covered:         3,
+				UnCovered:       0,
+				NotInstrumented: 0,
+				ChangeEx:        3,
+				CoverPercent:    100,
+			},
+		},
+		{
+			name: "single package all uncovered",
+			add: []struct {
+				name   string
+				line   int
+				status Status
+			}{
+				{"github.com/example/pkg/a.go", 1, Uncovered},
+				{"github.com/example/pkg/a.go", 2, Uncovered},
+			},
+			packagePath: "github.com/example/pkg",
+			want: LinesStatus{
+				Covered:         0,
+				UnCovered:       2,
+				NotInstrumented: 0,
+				ChangeEx:        2,
+				CoverPercent:    0,
+			},
+		},
+		{
+			name: "single package 50 percent coverage",
+			add: []struct {
+				name   string
+				line   int
+				status Status
+			}{
+				{"github.com/example/pkg/a.go", 1, Covered},
+				{"github.com/example/pkg/a.go", 2, Covered},
+				{"github.com/example/pkg/a.go", 3, Uncovered},
+				{"github.com/example/pkg/a.go", 4, Uncovered},
+			},
+			packagePath: "github.com/example/pkg",
+			want: LinesStatus{
+				Covered:         2,
+				UnCovered:       2,
+				NotInstrumented: 0,
+				ChangeEx:        4,
+				CoverPercent:    50,
+			},
+		},
+		{
+			name: "single package with not instrumented",
+			add: []struct {
+				name   string
+				line   int
+				status Status
+			}{
+				{"github.com/example/pkg/a.go", 1, Covered},
+				{"github.com/example/pkg/a.go", 2, Uncovered},
+				{"github.com/example/pkg/a.go", 3, NotInstrumented},
+				{"github.com/example/pkg/a.go", 4, NotInstrumented},
+			},
+			packagePath: "github.com/example/pkg",
+			want: LinesStatus{
+				Covered:         1,
+				UnCovered:       1,
+				NotInstrumented: 2,
+				ChangeEx:        2,
+				CoverPercent:    50,
+			},
+		},
+		{
+			name: "single package with empty status",
+			add: []struct {
+				name   string
+				line   int
+				status Status
+			}{
+				{"github.com/example/pkg/a.go", 1, Covered},
+				{"github.com/example/pkg/a.go", 2, Empty},
+				{"github.com/example/pkg/a.go", 3, Uncovered},
+			},
+			packagePath: "github.com/example/pkg",
+			want: LinesStatus{
+				Covered:         1,
+				UnCovered:       1,
+				NotInstrumented: 0,
+				ChangeEx:        2,
+				CoverPercent:    50,
+			},
+		},
+		{
+			name: "multiple packages filter by first",
+			add: []struct {
+				name   string
+				line   int
+				status Status
+			}{
+				{"github.com/example/pkg/a.go", 1, Covered},
+				{"github.com/example/pkg/a.go", 2, Covered},
+				{"github.com/example/pkg/a.go", 3, Uncovered},
+				{"github.com/example/other/b.go", 1, Covered},
+				{"github.com/example/other/b.go", 2, Covered},
+				{"github.com/example/other/b.go", 3, Covered},
+			},
+			packagePath: "github.com/example/pkg",
+			want: LinesStatus{
+				Covered:         2,
+				UnCovered:       1,
+				NotInstrumented: 0,
+				ChangeEx:        3,
+				CoverPercent:    66,
+			},
+		},
+		{
+			name: "multiple packages filter by second",
+			add: []struct {
+				name   string
+				line   int
+				status Status
+			}{
+				{"github.com/example/pkg/a.go", 1, Covered},
+				{"github.com/example/pkg/a.go", 2, Covered},
+				{"github.com/example/pkg/a.go", 3, Uncovered},
+				{"github.com/example/other/b.go", 1, Covered},
+				{"github.com/example/other/b.go", 2, Covered},
+				{"github.com/example/other/b.go", 3, Covered},
+			},
+			packagePath: "github.com/example/other",
+			want: LinesStatus{
+				Covered:         3,
+				UnCovered:       0,
+				NotInstrumented: 0,
+				ChangeEx:        3,
+				CoverPercent:    100,
+			},
+		},
+		{
+			name: "nested packages filter by inner",
+			add: []struct {
+				name   string
+				line   int
+				status Status
+			}{
+				{"github.com/example/pkg/sub/a.go", 1, Covered},
+				{"github.com/example/pkg/sub/a.go", 2, Uncovered},
+				{"github.com/example/pkg/b.go", 1, Covered},
+				{"github.com/example/other/c.go", 1, Covered},
+			},
+			packagePath: "github.com/example/pkg/sub",
+			want: LinesStatus{
+				Covered:         1,
+				UnCovered:       1,
+				NotInstrumented: 0,
+				ChangeEx:        2,
+				CoverPercent:    50,
+			},
+		},
+		{
+			name: "nested packages filter by outer",
+			add: []struct {
+				name   string
+				line   int
+				status Status
+			}{
+				{"github.com/example/pkg/sub/a.go", 1, Covered},
+				{"github.com/example/pkg/sub/a.go", 2, Uncovered},
+				{"github.com/example/pkg/b.go", 1, Covered},
+				{"github.com/example/other/c.go", 1, Covered},
+			},
+			packagePath: "github.com/example/pkg",
+			want: LinesStatus{
+				Covered:         1,
+				UnCovered:       1,
+				NotInstrumented: 0,
+				ChangeEx:        2,
+				CoverPercent:    50,
+			},
+		},
+		{
+			name: "nonexistent package returns empty",
+			add: []struct {
+				name   string
+				line   int
+				status Status
+			}{
+				{"github.com/example/pkg/a.go", 1, Covered},
+				{"github.com/example/pkg/a.go", 2, Uncovered},
+			},
+			packagePath: "github.com/example/missing",
+			want: LinesStatus{
+				Covered:         0,
+				UnCovered:       0,
+				NotInstrumented: 0,
+				ChangeEx:        0,
+				CoverPercent:    0,
+			},
+		},
+		{
+			name: "cross-file mixed statuses",
+			add: []struct {
+				name   string
+				line   int
+				status Status
+			}{
+				{"github.com/example/pkg/a.go", 1, Covered},
+				{"github.com/example/pkg/a.go", 2, Uncovered},
+				{"github.com/example/pkg/b.go", 1, Covered},
+				{"github.com/example/pkg/b.go", 2, NotInstrumented},
+				{"github.com/example/pkg/c.go", 1, Uncovered},
+			},
+			packagePath: "github.com/example/pkg",
+			want: LinesStatus{
+				Covered:         2,
+				UnCovered:       2,
+				NotInstrumented: 1,
+				ChangeEx:        4,
+				CoverPercent:    50,
+			},
+		},
+		{
+			name: "90 percent coverage",
+			add: []struct {
+				name   string
+				line   int
+				status Status
+			}{
+				{"github.com/example/pkg/a.go", 1, Covered},
+				{"github.com/example/pkg/a.go", 2, Covered},
+				{"github.com/example/pkg/a.go", 3, Covered},
+				{"github.com/example/pkg/a.go", 4, Covered},
+				{"github.com/example/pkg/a.go", 5, Covered},
+				{"github.com/example/pkg/a.go", 6, Covered},
+				{"github.com/example/pkg/a.go", 7, Covered},
+				{"github.com/example/pkg/a.go", 8, Covered},
+				{"github.com/example/pkg/a.go", 9, Covered},
+				{"github.com/example/pkg/a.go", 10, Uncovered},
+			},
+			packagePath: "github.com/example/pkg",
+			want: LinesStatus{
+				Covered:         9,
+				UnCovered:       1,
+				NotInstrumented: 0,
+				ChangeEx:        10,
+				CoverPercent:    90,
+			},
+		},
+		{
+			name: "only not instrumented and empty",
+			add: []struct {
+				name   string
+				line   int
+				status Status
+			}{
+				{"github.com/example/pkg/a.go", 1, NotInstrumented},
+				{"github.com/example/pkg/a.go", 2, Empty},
+				{"github.com/example/pkg/a.go", 3, NotInstrumented},
+				{"github.com/example/pkg/a.go", 4, Empty},
+			},
+			packagePath: "github.com/example/pkg",
+			want: LinesStatus{
+				Covered:         0,
+				UnCovered:       0,
+				NotInstrumented: 2,
+				ChangeEx:        0,
+				CoverPercent:    0,
+			},
+		},
+		{
+			name: "single entry",
+			add: []struct {
+				name   string
+				line   int
+				status Status
+			}{
+				{"github.com/example/pkg/a.go", 42, Covered},
+			},
+			packagePath: "github.com/example/pkg",
+			want: LinesStatus{
+				Covered:         1,
+				UnCovered:       0,
+				NotInstrumented: 0,
+				ChangeEx:        1,
+				CoverPercent:    100,
+			},
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			l := NewLines()
+			for _, a := range tt.add {
+				l.Add(a.name, a.line, a.status)
+			}
+			got := l.GetStatusByPackage(tt.packagePath)
+			if got != tt.want {
+				t.Errorf("GetStatusByPackage(%q) = %+v, want %+v", tt.packagePath, got, tt.want)
+			}
+		})
+	}
+}
