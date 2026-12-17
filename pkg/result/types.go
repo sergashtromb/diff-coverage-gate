@@ -12,6 +12,14 @@ const (
 	Empty           Status = "empty"
 )
 
+type LinesStatus struct {
+	Covered         int
+	UnCovered       int
+	NotInstrumented int
+	ChangeEx        int
+	CoverPercent    int
+}
+
 type Lines struct {
 	m map[string]map[int]Status
 }
@@ -55,4 +63,46 @@ func (l *Lines) ForEach(fn func(name string, line int, status Status)) {
 			fn(key, line, stats)
 		}
 	}
+}
+
+func (l *Lines) CountAll() int {
+
+	count := 0
+	l.ForEach(func(_ string, _ int, _ Status) {
+		count++
+	})
+	return count
+}
+
+func (l *Lines) CountByStatus(stat Status) int {
+	count := 0
+	l.ForEach(func(_ string, _ int, status Status) {
+		if status == stat {
+			count++
+		}
+	})
+	return count
+}
+
+func (l *Lines) GetStatus() LinesStatus {
+
+	cov := l.CountByStatus(Covered)
+	unCov := l.CountByStatus(Uncovered)
+
+	total := cov + unCov
+
+	lStatus := LinesStatus{
+		Covered:         cov,
+		UnCovered:       unCov,
+		NotInstrumented: l.CountByStatus(NotInstrumented),
+		ChangeEx:        total,
+		CoverPercent: func() int {
+			if total == 0 || cov == 0 {
+				return 0
+			}
+			return cov * 100 / total
+		}(),
+	}
+
+	return lStatus
 }

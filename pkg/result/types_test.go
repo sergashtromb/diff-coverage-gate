@@ -209,3 +209,386 @@ func TestLines_IterationOrderNotGuaranteed(t *testing.T) {
 		}
 	}
 }
+
+func TestLines_CountAll(t *testing.T) {
+	tests := []struct {
+		name string
+		add  []struct {
+			name   string
+			line   int
+			status Status
+		}
+		want int
+	}{
+		{
+			name: "empty",
+			want: 0,
+		},
+		{
+			name: "single entry",
+			add: []struct {
+				name   string
+				line   int
+				status Status
+			}{
+				{"f.go", 1, Covered},
+			},
+			want: 1,
+		},
+		{
+			name: "multiple files",
+			add: []struct {
+				name   string
+				line   int
+				status Status
+			}{
+				{"a.go", 1, Covered},
+				{"a.go", 2, Uncovered},
+				{"b.go", 1, NotInstrumented},
+				{"b.go", 5, Empty},
+			},
+			want: 4,
+		},
+		{
+			name: "all statuses",
+			add: []struct {
+				name   string
+				line   int
+				status Status
+			}{
+				{"f.go", 1, Covered},
+				{"f.go", 2, Uncovered},
+				{"f.go", 3, NotInstrumented},
+				{"f.go", 4, Empty},
+				{"f.go", 5, Covered},
+			},
+			want: 5,
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			l := NewLines()
+			for _, a := range tt.add {
+				l.Add(a.name, a.line, a.status)
+			}
+			got := l.CountAll()
+			if got != tt.want {
+				t.Errorf("CountAll() = %d, want %d", got, tt.want)
+			}
+		})
+	}
+}
+
+func TestLines_CountByStatus(t *testing.T) {
+	tests := []struct {
+		name    string
+		add     []struct {
+			name   string
+			line   int
+			status Status
+		}
+		stat   Status
+		want   int
+	}{
+		{
+			name: "empty lines",
+			stat: Covered,
+			want: 0,
+		},
+		{
+			name: "single covered",
+			add: []struct {
+				name   string
+				line   int
+				status Status
+			}{
+				{"f.go", 1, Covered},
+			},
+			stat: Covered,
+			want: 1,
+		},
+		{
+			name: "mixed statuses count covered",
+			add: []struct {
+				name   string
+				line   int
+				status Status
+			}{
+				{"f.go", 1, Covered},
+				{"f.go", 2, Uncovered},
+				{"f.go", 3, Covered},
+				{"f.go", 4, NotInstrumented},
+				{"f.go", 5, Covered},
+			},
+			stat: Covered,
+			want: 3,
+		},
+		{
+			name: "mixed statuses count uncovered",
+			add: []struct {
+				name   string
+				line   int
+				status Status
+			}{
+				{"f.go", 1, Covered},
+				{"f.go", 2, Uncovered},
+				{"f.go", 3, Covered},
+				{"f.go", 4, Uncovered},
+			},
+			stat: Uncovered,
+			want: 2,
+		},
+		{
+			name: "count not instrumented",
+			add: []struct {
+				name   string
+				line   int
+				status Status
+			}{
+				{"f.go", 1, NotInstrumented},
+				{"f.go", 2, Covered},
+				{"f.go", 3, NotInstrumented},
+			},
+			stat: NotInstrumented,
+			want: 2,
+		},
+		{
+			name: "count empty",
+			add: []struct {
+				name   string
+				line   int
+				status Status
+			}{
+				{"f.go", 1, Empty},
+				{"f.go", 2, Empty},
+				{"f.go", 3, Covered},
+			},
+			stat: Empty,
+			want: 2,
+		},
+		{
+			name: "no matching status",
+			add: []struct {
+				name   string
+				line   int
+				status Status
+			}{
+				{"f.go", 1, Covered},
+				{"f.go", 2, Covered},
+			},
+			stat: Uncovered,
+			want: 0,
+		},
+		{
+			name: "cross-file mixed",
+			add: []struct {
+				name   string
+				line   int
+				status Status
+			}{
+				{"a.go", 1, Covered},
+				{"a.go", 2, Uncovered},
+				{"b.go", 1, Covered},
+				{"b.go", 2, NotInstrumented},
+				{"c.go", 1, Uncovered},
+			},
+			stat: Covered,
+			want: 2,
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			l := NewLines()
+			for _, a := range tt.add {
+				l.Add(a.name, a.line, a.status)
+			}
+			got := l.CountByStatus(tt.stat)
+			if got != tt.want {
+				t.Errorf("CountByStatus(%q) = %d, want %d", tt.stat, got, tt.want)
+			}
+		})
+	}
+}
+
+func TestLines_GetStatus(t *testing.T) {
+	tests := []struct {
+		name     string
+		add      []struct {
+			name   string
+			line   int
+			status Status
+		}
+		want LinesStatus
+	}{
+		{
+			name: "empty",
+			want: LinesStatus{
+				Covered:         0,
+				UnCovered:       0,
+				NotInstrumented: 0,
+				ChangeEx:        0,
+				CoverPercent:    0,
+			},
+		},
+		{
+			name: "all covered",
+			add: []struct {
+				name   string
+				line   int
+				status Status
+			}{
+				{"f.go", 1, Covered},
+				{"f.go", 2, Covered},
+				{"f.go", 3, Covered},
+			},
+			want: LinesStatus{
+				Covered:         3,
+				UnCovered:       0,
+				NotInstrumented: 0,
+				ChangeEx:        3,
+				CoverPercent:    100,
+			},
+		},
+		{
+			name: "all uncovered",
+			add: []struct {
+				name   string
+				line   int
+				status Status
+			}{
+				{"f.go", 1, Uncovered},
+				{"f.go", 2, Uncovered},
+			},
+			want: LinesStatus{
+				Covered:         0,
+				UnCovered:       2,
+				NotInstrumented: 0,
+				ChangeEx:        2,
+				CoverPercent:    0,
+			},
+		},
+		{
+			name: "50 percent coverage",
+			add: []struct {
+				name   string
+				line   int
+				status Status
+			}{
+				{"f.go", 1, Covered},
+				{"f.go", 2, Covered},
+				{"f.go", 3, Uncovered},
+				{"f.go", 4, Uncovered},
+			},
+			want: LinesStatus{
+				Covered:         2,
+				UnCovered:       2,
+				NotInstrumented: 0,
+				ChangeEx:        4,
+				CoverPercent:    50,
+			},
+		},
+		{
+			name: "with not instrumented",
+			add: []struct {
+				name   string
+				line   int
+				status Status
+			}{
+				{"f.go", 1, Covered},
+				{"f.go", 2, Uncovered},
+				{"f.go", 3, NotInstrumented},
+				{"f.go", 4, NotInstrumented},
+			},
+			want: LinesStatus{
+				Covered:         1,
+				UnCovered:       1,
+				NotInstrumented: 2,
+				ChangeEx:        2,
+				CoverPercent:    50,
+			},
+		},
+		{
+			name: "with empty status",
+			add: []struct {
+				name   string
+				line   int
+				status Status
+			}{
+				{"f.go", 1, Covered},
+				{"f.go", 2, Empty},
+				{"f.go", 3, Uncovered},
+			},
+			want: LinesStatus{
+				Covered:         1,
+				UnCovered:       1,
+				NotInstrumented: 0,
+				ChangeEx:        2,
+				CoverPercent:    50,
+			},
+		},
+		{
+			name: "cross files",
+			add: []struct {
+				name   string
+				line   int
+				status Status
+			}{
+				{"a.go", 1, Covered},
+				{"a.go", 2, Covered},
+				{"a.go", 3, Uncovered},
+				{"b.go", 1, Covered},
+				{"b.go", 2, Uncovered},
+				{"b.go", 3, Uncovered},
+				{"b.go", 4, NotInstrumented},
+			},
+			want: LinesStatus{
+				Covered:         3,
+				UnCovered:       3,
+				NotInstrumented: 1,
+				ChangeEx:        6,
+				CoverPercent:    50,
+			},
+		},
+		{
+			name: "90 percent coverage",
+			add: []struct {
+				name   string
+				line   int
+				status Status
+			}{
+				{"f.go", 1, Covered},
+				{"f.go", 2, Covered},
+				{"f.go", 3, Covered},
+				{"f.go", 4, Covered},
+				{"f.go", 5, Covered},
+				{"f.go", 6, Covered},
+				{"f.go", 7, Covered},
+				{"f.go", 8, Covered},
+				{"f.go", 9, Covered},
+				{"f.go", 10, Uncovered},
+			},
+			want: LinesStatus{
+				Covered:         9,
+				UnCovered:       1,
+				NotInstrumented: 0,
+				ChangeEx:        10,
+				CoverPercent:    90,
+			},
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			l := NewLines()
+			for _, a := range tt.add {
+				l.Add(a.name, a.line, a.status)
+			}
+			got := l.GetStatus()
+			if got != tt.want {
+				t.Errorf("GetStatus() = %+v, want %+v", got, tt.want)
+			}
+		})
+	}
+}
