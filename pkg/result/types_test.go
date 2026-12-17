@@ -282,14 +282,14 @@ func TestLines_CountAll(t *testing.T) {
 
 func TestLines_CountByStatus(t *testing.T) {
 	tests := []struct {
-		name    string
-		add     []struct {
+		name string
+		add  []struct {
 			name   string
 			line   int
 			status Status
 		}
-		stat   Status
-		want   int
+		stat Status
+		want int
 	}{
 		{
 			name: "empty lines",
@@ -414,8 +414,8 @@ func TestLines_CountByStatus(t *testing.T) {
 
 func TestLines_GetStatus(t *testing.T) {
 	tests := []struct {
-		name     string
-		add      []struct {
+		name string
+		add  []struct {
 			name   string
 			line   int
 			status Status
@@ -595,8 +595,8 @@ func TestLines_GetStatus(t *testing.T) {
 
 func TestLines_GetStatusByPackage(t *testing.T) {
 	tests := []struct {
-		name     string
-		add      []struct {
+		name string
+		add  []struct {
 			name   string
 			line   int
 			status Status
@@ -605,8 +605,8 @@ func TestLines_GetStatusByPackage(t *testing.T) {
 		want        LinesStatus
 	}{
 		{
-			name:          "empty lines",
-			packagePath:   "github.com/example/pkg",
+			name:        "empty lines",
+			packagePath: "github.com/example/pkg",
 			want: LinesStatus{
 				Covered:         0,
 				UnCovered:       0,
@@ -797,11 +797,11 @@ func TestLines_GetStatusByPackage(t *testing.T) {
 			},
 			packagePath: "github.com/example/pkg",
 			want: LinesStatus{
-				Covered:         1,
+				Covered:         2,
 				UnCovered:       1,
 				NotInstrumented: 0,
-				ChangeEx:        2,
-				CoverPercent:    50,
+				ChangeEx:        3,
+				CoverPercent:    66,
 			},
 		},
 		{
@@ -922,6 +922,343 @@ func TestLines_GetStatusByPackage(t *testing.T) {
 			got := l.GetStatusByPackage(tt.packagePath)
 			if got != tt.want {
 				t.Errorf("GetStatusByPackage(%q) = %+v, want %+v", tt.packagePath, got, tt.want)
+			}
+		})
+	}
+}
+
+func TestLines_GetGlobalStatus(t *testing.T) {
+	tests := []struct {
+		name string
+		add  []struct {
+			name   string
+			line   int
+			status Status
+		}
+		want GlobalStatus
+	}{
+		{
+			name: "empty lines",
+			want: GlobalStatus{
+				GStatus: LinesStatus{
+					Covered:         0,
+					UnCovered:       0,
+					NotInstrumented: 0,
+					ChangeEx:        0,
+					CoverPercent:    0,
+				},
+				ByPackage: map[string]LinesStatus{},
+			},
+		},
+		{
+			name: "single file single package",
+			add: []struct {
+				name   string
+				line   int
+				status Status
+			}{
+				{"pkg/a.go", 1, Covered},
+				{"pkg/a.go", 2, Covered},
+				{"pkg/a.go", 3, Uncovered},
+			},
+			want: GlobalStatus{
+				GStatus: LinesStatus{
+					Covered:         2,
+					UnCovered:       1,
+					NotInstrumented: 0,
+					ChangeEx:        3,
+					CoverPercent:    66,
+				},
+				ByPackage: map[string]LinesStatus{
+					"pkg": {
+						Covered:         2,
+						UnCovered:       1,
+						NotInstrumented: 0,
+						ChangeEx:        3,
+						CoverPercent:    66,
+					},
+				},
+			},
+		},
+		{
+			name: "multiple packages",
+			add: []struct {
+				name   string
+				line   int
+				status Status
+			}{
+				{"pkg1/a.go", 1, Covered},
+				{"pkg1/a.go", 2, Uncovered},
+				{"pkg2/b.go", 1, Covered},
+				{"pkg2/b.go", 2, Covered},
+				{"pkg2/b.go", 3, Covered},
+			},
+			want: GlobalStatus{
+				GStatus: LinesStatus{
+					Covered:         4,
+					UnCovered:       1,
+					NotInstrumented: 0,
+					ChangeEx:        5,
+					CoverPercent:    80,
+				},
+				ByPackage: map[string]LinesStatus{
+					"pkg1": {
+						Covered:         1,
+						UnCovered:       1,
+						NotInstrumented: 0,
+						ChangeEx:        2,
+						CoverPercent:    50,
+					},
+					"pkg2": {
+						Covered:         3,
+						UnCovered:       0,
+						NotInstrumented: 0,
+						ChangeEx:        3,
+						CoverPercent:    100,
+					},
+				},
+			},
+		},
+		{
+			name: "with not instrumented and empty",
+			add: []struct {
+				name   string
+				line   int
+				status Status
+			}{
+				{"pkg/a.go", 1, Covered},
+				{"pkg/a.go", 2, NotInstrumented},
+				{"pkg/a.go", 3, Empty},
+				{"pkg/a.go", 4, Uncovered},
+			},
+			want: GlobalStatus{
+				GStatus: LinesStatus{
+					Covered:         1,
+					UnCovered:       1,
+					NotInstrumented: 1,
+					ChangeEx:        2,
+					CoverPercent:    50,
+				},
+				ByPackage: map[string]LinesStatus{
+					"pkg": {
+						Covered:         1,
+						UnCovered:       1,
+						NotInstrumented: 1,
+						ChangeEx:        2,
+						CoverPercent:    50,
+					},
+				},
+			},
+		},
+		{
+			name: "nested packages",
+			add: []struct {
+				name   string
+				line   int
+				status Status
+			}{
+				{"pkg/sub/a.go", 1, Covered},
+				{"pkg/sub/a.go", 2, Uncovered},
+				{"pkg/b.go", 1, Covered},
+				{"other/c.go", 1, Covered},
+			},
+			want: GlobalStatus{
+				GStatus: LinesStatus{
+					Covered:         3,
+					UnCovered:       1,
+					NotInstrumented: 0,
+					ChangeEx:        4,
+					CoverPercent:    75,
+				},
+				ByPackage: map[string]LinesStatus{
+					"pkg": {
+						Covered:         2,
+						UnCovered:       1,
+						NotInstrumented: 0,
+						ChangeEx:        3,
+						CoverPercent:    66,
+					},
+					"pkg/sub": {
+						Covered:         1,
+						UnCovered:       1,
+						NotInstrumented: 0,
+						ChangeEx:        2,
+						CoverPercent:    50,
+					},
+					"other": {
+						Covered:         1,
+						UnCovered:       0,
+						NotInstrumented: 0,
+						ChangeEx:        1,
+						CoverPercent:    100,
+					},
+				},
+			},
+		},
+		{
+			name: "100 percent coverage",
+			add: []struct {
+				name   string
+				line   int
+				status Status
+			}{
+				{"pkg/a.go", 1, Covered},
+				{"pkg/a.go", 2, Covered},
+				{"pkg/b.go", 1, Covered},
+				{"other/c.go", 1, Covered},
+			},
+			want: GlobalStatus{
+				GStatus: LinesStatus{
+					Covered:         4,
+					UnCovered:       0,
+					NotInstrumented: 0,
+					ChangeEx:        4,
+					CoverPercent:    100,
+				},
+				ByPackage: map[string]LinesStatus{
+					"pkg": {
+						Covered:         3,
+						UnCovered:       0,
+						NotInstrumented: 0,
+						ChangeEx:        3,
+						CoverPercent:    100,
+					},
+					"other": {
+						Covered:         1,
+						UnCovered:       0,
+						NotInstrumented: 0,
+						ChangeEx:        1,
+						CoverPercent:    100,
+					},
+				},
+			},
+		},
+		{
+			name: "0 percent coverage",
+			add: []struct {
+				name   string
+				line   int
+				status Status
+			}{
+				{"pkg/a.go", 1, Uncovered},
+				{"pkg/a.go", 2, Uncovered},
+				{"other/b.go", 1, Uncovered},
+			},
+			want: GlobalStatus{
+				GStatus: LinesStatus{
+					Covered:         0,
+					UnCovered:       3,
+					NotInstrumented: 0,
+					ChangeEx:        3,
+					CoverPercent:    0,
+				},
+				ByPackage: map[string]LinesStatus{
+					"pkg": {
+						Covered:         0,
+						UnCovered:       2,
+						NotInstrumented: 0,
+						ChangeEx:        2,
+						CoverPercent:    0,
+					},
+					"other": {
+						Covered:         0,
+						UnCovered:       1,
+						NotInstrumented: 0,
+						ChangeEx:        1,
+						CoverPercent:    0,
+					},
+				},
+			},
+		},
+		{
+			name: "single entry",
+			add: []struct {
+				name   string
+				line   int
+				status Status
+			}{
+				{"pkg/a.go", 42, Covered},
+			},
+			want: GlobalStatus{
+				GStatus: LinesStatus{
+					Covered:         1,
+					UnCovered:       0,
+					NotInstrumented: 0,
+					ChangeEx:        1,
+					CoverPercent:    100,
+				},
+				ByPackage: map[string]LinesStatus{
+					"pkg": {
+						Covered:         1,
+						UnCovered:       0,
+						NotInstrumented: 0,
+						ChangeEx:        1,
+						CoverPercent:    100,
+					},
+				},
+			},
+		},
+		{
+			name: "only not instrumented and empty",
+			add: []struct {
+				name   string
+				line   int
+				status Status
+			}{
+				{"pkg/a.go", 1, NotInstrumented},
+				{"pkg/a.go", 2, Empty},
+				{"other/b.go", 1, NotInstrumented},
+			},
+			want: GlobalStatus{
+				GStatus: LinesStatus{
+					Covered:         0,
+					UnCovered:       0,
+					NotInstrumented: 2,
+					ChangeEx:        0,
+					CoverPercent:    0,
+				},
+				ByPackage: map[string]LinesStatus{
+					"pkg": {
+						Covered:         0,
+						UnCovered:       0,
+						NotInstrumented: 1,
+						ChangeEx:        0,
+						CoverPercent:    0,
+					},
+					"other": {
+						Covered:         0,
+						UnCovered:       0,
+						NotInstrumented: 1,
+						ChangeEx:        0,
+						CoverPercent:    0,
+					},
+				},
+			},
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			l := NewLines()
+			for _, a := range tt.add {
+				l.Add(a.name, a.line, a.status)
+			}
+			got := l.GetGlobalStatus()
+			if got.GStatus != tt.want.GStatus {
+				t.Errorf("GetGlobalStatus().GStatus = %+v, want %+v", got.GStatus, tt.want.GStatus)
+			}
+			if len(got.ByPackage) != len(tt.want.ByPackage) {
+				t.Errorf("GetGlobalStatus().ByPackage: got %d packages, want %d", len(got.ByPackage), len(tt.want.ByPackage))
+			}
+			for pack, wantStat := range tt.want.ByPackage {
+				gotStat, ok := got.ByPackage[pack]
+				if !ok {
+					t.Errorf("GetGlobalStatus().ByPackage: missing package %q", pack)
+					continue
+				}
+				if gotStat != wantStat {
+					t.Errorf("GetGlobalStatus().ByPackage(%q) = %+v, want %+v", pack, gotStat, wantStat)
+				}
 			}
 		})
 	}

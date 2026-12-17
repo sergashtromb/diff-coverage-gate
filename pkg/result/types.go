@@ -2,7 +2,10 @@
 // Этот файл содержит агрегирующие типы для отчётов и проверки порогов.
 package result
 
-import "path/filepath"
+import (
+	"path/filepath"
+	"strings"
+)
 
 // Status — статус покрытия изменённой строки.
 type Status string
@@ -122,8 +125,8 @@ func (l *Lines) GetStatusByPackage(pack string) LinesStatus {
 
 	l.ForEach(func(name string, line int, status Status) {
 
-		packFromName := filepath.Dir(name)
-		if pack == packFromName {
+		packFromName := filepath.ToSlash(filepath.Dir(name))
+		if pack == packFromName || strings.HasPrefix(packFromName, pack+"/") {
 			switch status {
 			case Covered:
 				cov++
@@ -163,7 +166,7 @@ func (l *Lines) GetGlobalStatus() GlobalStatus {
 			res := map[string]LinesStatus{}
 
 			l.ForEach(func(name string, line int, status Status) {
-				pack := filepath.Dir(name)
+				pack := filepath.ToSlash(filepath.Dir(name))
 				_, ok := res[pack]
 				if !ok {
 					res[pack] = l.GetStatusByPackage(pack)
