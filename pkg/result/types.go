@@ -17,9 +17,16 @@ const (
 	Empty           Status = "empty"
 )
 
+type Conclusion struct {
+	GStatus        GlobalStatus
+	Passed         bool
+	PackagesPassed map[string]bool
+}
+
 type GlobalStatus struct {
 	GStatus   LinesStatus
 	ByPackage map[string]LinesStatus
+	Detail    Lines
 }
 
 type LinesStatus struct {
@@ -175,6 +182,7 @@ func (l *Lines) GetGlobalStatus() GlobalStatus {
 
 			return res
 		}(),
+		Detail: *l,
 	}
 
 	return stat
