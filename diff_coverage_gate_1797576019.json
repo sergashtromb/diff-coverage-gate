@@ -1,1 +1,0 @@
-{"overall":{"covered":0,"uncovered":53,"not_instrumented":22,"change_ex":53,"cover_percent":0},"threshold":60,"packages":{".":{"change_ex":53,"cover_percent":0,"covered":0,"not_instrumented":22,"passed":false,"uncovered":53}},"passed":false}
