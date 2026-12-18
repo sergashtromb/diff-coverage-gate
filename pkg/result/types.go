@@ -17,6 +17,13 @@ const (
 	Empty           Status = "empty"
 )
 
+type Report struct {
+	Overall   LinesStatus    `json:"overall"`
+	Threshold int            `json:"threshold"`
+	Packages  map[string]any `json:"packages"`
+	Passed    bool           `json:"passed"`
+}
+
 type Conclusion struct {
 	GStatus        GlobalStatus
 	Passed         bool
@@ -30,11 +37,11 @@ type GlobalStatus struct {
 }
 
 type LinesStatus struct {
-	Covered         int
-	UnCovered       int
-	NotInstrumented int
-	ChangeEx        int
-	CoverPercent    int
+	Covered         int `json:"covered"`
+	UnCovered       int `json:"uncovered"`
+	NotInstrumented int `json:"not_instrumented"`
+	ChangeEx        int `json:"change_ex"`
+	CoverPercent    int `json:"cover_percent"`
 }
 
 type Lines struct {
