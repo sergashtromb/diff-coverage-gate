@@ -2,9 +2,9 @@
 // defaults → YAML-файл → env-переменные.
 //
 // Приоритет источников (от низшего к высшему):
-//   1. Defaults (жестко заданные значения)
-//   2. YAML-конфиг (--config flag)
-//   3. Env-переменные (DIFF_COVER_*)
+//  1. Defaults (жестко заданные значения)
+//  2. YAML-конфиг (--config flag)
+//  3. Env-переменные (DIFF_COVER_*)
 //
 // Удалённые неиспользуемые поля:
 //   - Base — diff парсит через exec.Command("git", "diff", ...) без параметров
@@ -49,7 +49,7 @@ type Config struct {
 // DefaultConfig возвращает конфигурацию со значениями по умолчанию.
 func DefaultConfig() Config {
 	return Config{
-		Threshold: 80.0,
+		Threshold: 60.0,
 	}
 }
 
@@ -57,8 +57,8 @@ func DefaultConfig() Config {
 
 // yamlConfig — внутренняя структура для парсинга YAML.
 type yamlConfig struct {
-	Cover     []string  `yaml:"cover"`
-	Threshold *float64  `yaml:"threshold"`
+	Cover     []string `yaml:"cover"`
+	Threshold *float64 `yaml:"threshold"`
 }
 
 // LoadYAML загружает конфигурацию из YAML-файла.
@@ -112,8 +112,9 @@ func Merge(first, second, third Config) Config {
 // ApplyEnv применяет env-переменные к Config.
 // Префикс: DIFF_COVER_
 // Примеры:
-//   DIFF_COVER_THRESHOLD=90
-//   DIFF_COVER_COVER=cover.out,cover2.out
+//
+//	DIFF_COVER_THRESHOLD=90
+//	DIFF_COVER_COVER=cover.out,cover2.out
 func (c *Config) ApplyEnv() {
 	if v := os.Getenv("DIFF_COVER_THRESHOLD"); v != "" {
 		if val, err := strconv.ParseFloat(v, 64); err == nil {
@@ -154,12 +155,12 @@ func (c *Config) Validate() error {
 // ==================== Load ====================
 
 // Load загружает полную конфигурацию:
-//   1. Defaults
-//   2. YAML (если --config указан)
-//   3. Merge
-//   4. ApplyEnv
-//   5. Validate
-//   6. Автоопределение ModulePath из go.mod
+//  1. Defaults
+//  2. YAML (если --config указан)
+//  3. Merge
+//  4. ApplyEnv
+//  5. Validate
+//  6. Автоопределение ModulePath из go.mod
 func Load(configPath string) (Config, error) {
 	defaults := DefaultConfig()
 	yamlCfg, err := LoadYAML(configPath)
