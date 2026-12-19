@@ -37,11 +37,7 @@ func (p *DiffParser) Parse(diff string, exPack, exFiles []string) (res.Lines, er
 	lines := res.NewLines()
 	for _, elem := range result.Files {
 
-		if elem.NewName == "" {
-			continue
-		}
-
-		if res.HasInArray(elem.NewName, exPack) {
+		if elem.NewName == "" || res.HasInArray(elem.NewName, exPack) {
 			continue
 		}
 
@@ -58,11 +54,7 @@ func (p *DiffParser) Parse(diff string, exPack, exFiles []string) (res.Lines, er
 
 			for _, changedLine := range innerElem.NewRange.Lines {
 
-				if isComm(changedLine.Content) {
-					continue
-				}
-
-				if changedLine.Mode == diffparser.ADDED {
+				if !isComm(changedLine.Content) && changedLine.Mode == diffparser.ADDED {
 					lines.AddSE(elem.NewName, changedLine.Number)
 				}
 			}

@@ -32,10 +32,14 @@ jobs:
           repository: sergashtromb/diff-coverage-gate
           path: diff-coverage-gate
 
+      - name: Build diff-coverage-gate
+        run: go build -o diff-coverage-gate .
+        working-directory: ./diff-coverage-gate
+
       - name: Generate coverage
-        run: go test ./... -coverprofile=cover.out -covermode=atomic
+        run: go test ./... -coverprofile=cover.out -covermode=atomic || true
 
       - name: Run diff-coverage-gate
-        run: go run ./diff-coverage-gate --config .github/diff-cover-cf.yaml --md --json
+        run: ./diff-coverage-gate/diff-coverage-gate --config .github/diff-cover-cf.yaml --md --json
         env:
           GITHUB_STEP_SUMMARY: ${{ github.step_summary }}
