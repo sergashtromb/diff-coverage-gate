@@ -1,6 +1,7 @@
 package result
 
 import (
+	"path"
 	"path/filepath"
 	"strings"
 )
@@ -16,7 +17,7 @@ func HasInArray(main string, arr []string) bool {
 
 func HasInGlobArray(main string, arrGlobs []string) (bool, error) {
 	for _, val := range arrGlobs {
-		matched, err := filepath.Match(val, main)
+		matched, err := path.Match(val, main)
 		if err != nil {
 			return false, err
 		}
@@ -27,7 +28,7 @@ func HasInGlobArray(main string, arrGlobs []string) (bool, error) {
 
 		if strings.Contains(val, "**") {
 			base := filepath.Base(main)
-			matched2, err := filepath.Match(val, base)
+			matched2, err := path.Match(val, base)
 			if err != nil {
 				return false, err
 			}
