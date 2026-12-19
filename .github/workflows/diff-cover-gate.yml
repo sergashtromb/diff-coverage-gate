@@ -36,6 +36,7 @@ jobs:
         run: go test ./... -coverprofile=cover.out -covermode=atomic
 
       - name: Run diff-coverage-gate
-        run: go run ./diff-coverage-gate --config .github/diff-cover-cf.yaml --md --json
+        run: go run . --config .github/diff-cover-cf.yaml --md --json
+        working-directory: ./diff-coverage-gate
         env:
           GITHUB_STEP_SUMMARY: ${{ github.step_summary }}
