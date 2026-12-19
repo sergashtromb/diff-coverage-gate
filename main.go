@@ -22,13 +22,13 @@ func main() {
 
 	coverParser := cover.CoverParser{}
 
-	resCover, err := coverParser.Parse(config.CoverProfile, config.ModulePath)
+	resCover, err := coverParser.Parse(config.CoverProfile, config.ModulePath, config.ExcludePackages, config.ExcludeFiles)
 	if err != nil {
 		os.Exit(1)
 	}
 
 	diffParser := diff.DiffParser{}
-	resDiff, err := diffParser.Parse(diffParser.GetDiff())
+	resDiff, err := diffParser.Parse(diffParser.GetDiff(), config.ExcludePackages, config.ExcludeFiles)
 	if err != nil {
 		os.Exit(1)
 	}

@@ -8,10 +8,12 @@ import (
 func TestParseGitDiff(t *testing.T) {
 	p := DiffParser{}
 	tests := map[string]struct {
-		diff     string
-		expected result.Lines
-		isError  bool
-		retError error
+		diff              string
+		expected          result.Lines
+		isError           bool
+		retError          error
+		excludePackages   []string
+		excludeFiles      []string
 	}{
 		"modification of existing file": {
 			diff: `diff --git a/internal/service/user.go b/internal/service/user.go
@@ -212,11 +214,201 @@ new mode 100755`,
 			isError:  true,
 			retError: result.ErrInvalidArgs,
 		},
+		"file in excluded package skipped": {
+			diff: `diff --git a/internal/mocks/user_service.go b/internal/mocks/user_service.go
+new file mode 100644
+index 0000000..1111111
+--- /dev/null
++++ b/internal/mocks/user_service.go
+@@ -0,0 +1,5 @@
++package mocks
++
++func (m *MockService) Get(id string) {}
++
++func (m *MockService) Save(u *User) {}`,
+			expected:          result.Lines{},
+			excludePackages:   []string{"mocks"},
+		},
+		"multiple excluded packages": {
+			diff: `diff --git a/internal/mocks/user_service.go b/internal/mocks/user_service.go
+new file mode 100644
+index 0000000..1111111
+--- /dev/null
++++ b/internal/mocks/user_service.go
+@@ -0,0 +1,3 @@
++package mocks
++
++func (m *MockService) Get(id string) {}
+diff --git a/internal/service/user.go b/internal/service/user.go
+index 83db48f..f735c2d 100644
+--- a/internal/service/user.go
++++ b/internal/service/user.go
+@@ -12,7 +12,8 @@ func (s *UserService) GetByID(ctx context.Context, id string) (*User, error) {
+ 	if id == "" {
+-		return nil, errors.New("empty id")
++		return nil, ErrInvalidID
+ 	}
+ 	return s.repo.Find(ctx, id)
+ }`,
+			expected: func() result.Lines {
+				l := result.NewLines()
+				l.AddSE("internal/service/user.go", 13)
+				return l
+			}(),
+			excludePackages: []string{"mocks"},
+		},
+		"excluded package with full path": {
+			diff: `diff --git a/pkg/validator/email.go b/pkg/validator/email.go
+new file mode 100644
+index 0000000..4a91c12
+--- /dev/null
++++ b/pkg/validator/email.go
+@@ -0,0 +1,3 @@
++package validator
++
++func IsValidEmail(email string) bool { return true }`,
+			expected:          result.Lines{},
+			excludePackages:   []string{"pkg/validator"},
+		},
+		"no exclusion empty array": {
+			diff: `diff --git a/internal/service/user.go b/internal/service/user.go
+index 83db48f..f735c2d 100644
+--- a/internal/service/user.go
++++ b/internal/service/user.go
+@@ -12,7 +12,8 @@ func (s *UserService) GetByID(ctx context.Context, id string) (*User, error) {
+ 	if id == "" {
+-		return nil, errors.New("empty id")
++		return nil, ErrInvalidID
+ 	}
+ 	return s.repo.Find(ctx, id)
+ }`,
+			expected: func() result.Lines {
+				l := result.NewLines()
+				l.AddSE("internal/service/user.go", 13)
+				return l
+			}(),
+			excludePackages: []string{},
+		},
+		"file excluded by glob pattern": {
+			diff: `diff --git a/internal/service/user.go b/internal/service/user.go
+index 83db48f..f735c2d 100644
+--- a/internal/service/user.go
++++ b/internal/service/user.go
+@@ -12,7 +12,8 @@ func (s *UserService) GetByID(ctx context.Context, id string) (*User, error) {
+ 	if id == "" {
+-		return nil, errors.New("empty id")
++		return nil, ErrInvalidID
+ 	}
+ 	return s.repo.Find(ctx, id)
+ }`,
+			expected:        result.Lines{},
+			excludePackages: []string{},
+			excludeFiles:    []string{"**/user.go"},
+		},
+		"file excluded by exact glob": {
+			diff: `diff --git a/cmd/app/main.go b/cmd/app/main.go
+index aaa1111..bbb2222 100644
+--- a/cmd/app/main.go
++++ b/cmd/app/main.go
+@@ -10,3 +10,4 @@ func main() {
+ 	app := New()
+ 	app.Run()
++	app.Shutdown()
+ }`,
+			expected:        result.Lines{},
+			excludePackages: []string{},
+			excludeFiles:    []string{"cmd/app/main.go"},
+		},
+		"multiple glob patterns": {
+			diff: `diff --git a/internal/service/user.go b/internal/service/user.go
+index 83db48f..f735c2d 100644
+--- a/internal/service/user.go
++++ b/internal/service/user.go
+@@ -12,7 +12,8 @@ func (s *UserService) GetByID(ctx context.Context, id string) (*User, error) {
+ 	if id == "" {
+-		return nil, errors.New("empty id")
++		return nil, ErrInvalidID
+ 	}
+ 	return s.repo.Find(ctx, id)
+ }
+diff --git a/internal/app/app.go b/internal/app/app.go
+index ccc3333..ddd4444 100644
+--- a/internal/app/app.go
++++ b/internal/app/app.go
+@@ -20,3 +20,6 @@ func (a *App) Run() {
+ }
++
++func (a *App) Shutdown() {
++}`,
+			expected: func() result.Lines {
+				l := result.NewLines()
+				l.AddSE("internal/app/app.go", 21)
+				l.AddSE("internal/app/app.go", 22)
+				l.AddSE("internal/app/app.go", 23)
+				return l
+			}(),
+			excludePackages: []string{},
+			excludeFiles:    []string{"**/user.go"},
+		},
+		"file excluded by both package and glob": {
+			diff: `diff --git a/internal/mocks/user_service.go b/internal/mocks/user_service.go
+new file mode 100644
+index 0000000..1111111
+--- /dev/null
++++ b/internal/mocks/user_service.go
+@@ -0,0 +1,3 @@
++package mocks
++
++func (m *MockService) Get(id string) {}`,
+			expected:        result.Lines{},
+			excludePackages: []string{"mocks"},
+			excludeFiles:    []string{"**/*_test.go"},
+		},
+		"empty glob array no effect": {
+			diff: `diff --git a/internal/service/user.go b/internal/service/user.go
+index 83db48f..f735c2d 100644
+--- a/internal/service/user.go
++++ b/internal/service/user.go
+@@ -12,7 +12,8 @@ func (s *UserService) GetByID(ctx context.Context, id string) (*User, error) {
+ 	if id == "" {
+-		return nil, errors.New("empty id")
++		return nil, ErrInvalidID
+ 	}
+ 	return s.repo.Find(ctx, id)
+ }`,
+			expected: func() result.Lines {
+				l := result.NewLines()
+				l.AddSE("internal/service/user.go", 13)
+				return l
+			}(),
+			excludePackages: []string{},
+			excludeFiles:    []string{},
+		},
+		"glob does not match file": {
+			diff: `diff --git a/internal/service/user.go b/internal/service/user.go
+index 83db48f..f735c2d 100644
+--- a/internal/service/user.go
++++ b/internal/service/user.go
+@@ -12,7 +12,8 @@ func (s *UserService) GetByID(ctx context.Context, id string) (*User, error) {
+ 	if id == "" {
+-		return nil, errors.New("empty id")
++		return nil, ErrInvalidID
+ 	}
+ 	return s.repo.Find(ctx, id)
+ }`,
+			expected: func() result.Lines {
+				l := result.NewLines()
+				l.AddSE("internal/service/user.go", 13)
+				return l
+			}(),
+			excludePackages: []string{},
+			excludeFiles:    []string{"**/handler.go"},
+		},
 	}
 
 	for name, tc := range tests {
 		t.Run(name, func(t *testing.T) {
-			res, err := p.Parse(tc.diff)
+			res, err := p.Parse(tc.diff, tc.excludePackages, tc.excludeFiles)
 			if tc.isError {
 				if err != tc.retError {
 					t.Errorf("fail test want error %v have %v", tc.retError, err)

@@ -12,7 +12,7 @@ import (
 
 type CoverParser struct{}
 
-func (cp *CoverParser) Parse(fileName string, modulName string) (result.Lines, error) {
+func (cp *CoverParser) Parse(fileName string, modulName string, exPack, exFiles []string) (result.Lines, error) {
 
 	info, err := os.Stat(fileName)
 	if err != nil {
@@ -35,6 +35,20 @@ func (cp *CoverParser) Parse(fileName string, modulName string) (result.Lines, e
 	for _, elem := range profiles {
 
 		normalizeName := getNormalizedName(elem.FileName, modulName)
+
+		if result.HasInArray(normalizeName, exPack) {
+			continue
+		}
+
+		if has, err := result.HasInGlobArray(normalizeName, exFiles); err != nil {
+			log.Printf("fail parse cover, uncorrect glob pattern, err:%v", err)
+			return result.Lines{}, err
+		} else {
+			if has {
+				continue
+			}
+		}
+
 		for _, innerElem := range elem.Blocks {
 			status := result.Empty
 

@@ -60,12 +60,14 @@ func TestCoverParser_Parse(t *testing.T) {
 	}
 
 	tests := []struct {
-		name       string
-		coverData  string
-		nonExist   bool
-		moduleName string
-		want       result.Lines
-		wantErr    bool
+		name          string
+		coverData     string
+		nonExist      bool
+		moduleName    string
+		excludePkgs   []string
+		excludeFiles  []string
+		want          result.Lines
+		wantErr       bool
 	}{
 		{
 			name: "single file with covered and uncovered blocks",
@@ -331,6 +333,107 @@ github.com/example/app/internal/service/user.go:12.45,15.2 2 0
 			nonExist: true,
 			wantErr:  true,
 		},
+		{
+			name: "excluded package skipped",
+			coverData: `mode: set
+github.com/example/app/internal/mocks/user_service.go:10.1,12.3 1 1
+github.com/example/app/internal/mocks/user_service.go:15.1,16.2 1 0
+`,
+			moduleName:  "github.com/example/app",
+			excludePkgs: []string{"mocks"},
+			want:        result.Lines{},
+		},
+		{
+			name: "excluded package with full path",
+			coverData: `mode: set
+github.com/example/app/pkg/validator/email.go:8.32,12.2 3 1
+github.com/example/app/pkg/validator/email.go:14.1,15.3 1 0
+`,
+			moduleName:   "github.com/example/app",
+			excludePkgs:  []string{"pkg/validator"},
+			want:         result.Lines{},
+		},
+		{
+			name: "file excluded by glob pattern",
+			coverData: `mode: set
+github.com/example/app/internal/service/user.go:10.42,14.16 3 1
+github.com/example/app/internal/service/user.go:14.16,16.3 1 0
+`,
+			moduleName:   "github.com/example/app",
+			excludeFiles: []string{"**/user.go"},
+			want:         result.Lines{},
+		},
+		{
+			name: "file excluded by exact glob",
+			coverData: `mode: set
+github.com/example/app/cmd/app/main.go:10.1,12.3 1 1
+github.com/example/app/cmd/app/main.go:15.1,16.2 1 0
+`,
+			moduleName:   "github.com/example/app",
+			excludeFiles: []string{"cmd/app/main.go"},
+			want:         result.Lines{},
+		},
+		{
+			name: "multiple exclusions package and glob",
+			coverData: `mode: set
+github.com/example/app/internal/mocks/user_service.go:10.1,12.3 1 1
+github.com/example/app/internal/service/auth.go:10.42,14.16 3 1
+github.com/example/app/internal/service/auth.go:14.16,16.3 1 0
+github.com/example/app/internal/service/user.go:12.45,15.2 2 1
+`,
+			moduleName:   "github.com/example/app",
+			excludePkgs:  []string{"mocks"},
+			excludeFiles: []string{"**/user.go"},
+			want: func() result.Lines {
+				l := result.NewLines()
+				for i := 10; i <= 14; i++ {
+					l.Add("internal/service/auth.go", i, result.Covered)
+				}
+				for i := 14; i <= 16; i++ {
+					l.Add("internal/service/auth.go", i, result.Uncovered)
+				}
+				return l
+			}(),
+		},
+		{
+			name: "no exclusion empty arrays",
+			coverData: `mode: set
+github.com/example/app/internal/service/user.go:12.45,15.2 2 1
+github.com/example/app/internal/service/user.go:17.56,19.16 2 0
+`,
+			moduleName:   "github.com/example/app",
+			excludePkgs:  []string{},
+			excludeFiles: []string{},
+			want: func() result.Lines {
+				l := result.NewLines()
+				for i := 12; i <= 15; i++ {
+					l.Add("internal/service/user.go", i, result.Covered)
+				}
+				for i := 17; i <= 19; i++ {
+					l.Add("internal/service/user.go", i, result.Uncovered)
+				}
+				return l
+			}(),
+		},
+		{
+			name: "glob does not match file",
+			coverData: `mode: set
+github.com/example/app/internal/service/user.go:10.42,14.16 3 1
+github.com/example/app/internal/service/user.go:14.16,16.3 1 0
+`,
+			moduleName:   "github.com/example/app",
+			excludeFiles: []string{"**/handler.go"},
+			want: func() result.Lines {
+				l := result.NewLines()
+				for i := 10; i <= 14; i++ {
+					l.Add("internal/service/user.go", i, result.Covered)
+				}
+				for i := 14; i <= 16; i++ {
+					l.Add("internal/service/user.go", i, result.Uncovered)
+				}
+				return l
+			}(),
+		},
 	}
 
 	parser := &CoverParser{}
@@ -344,7 +447,7 @@ github.com/example/app/internal/service/user.go:12.45,15.2 2 0
 				filePath = makeCoverFile(t, tt.coverData)
 			}
 
-			got, err := parser.Parse(filePath, tt.moduleName)
+			got, err := parser.Parse(filePath, tt.moduleName, tt.excludePkgs, tt.excludeFiles)
 			if (err != nil) != tt.wantErr {
 				t.Fatalf("Parse() error = %v, wantErr %v", err, tt.wantErr)
 			}

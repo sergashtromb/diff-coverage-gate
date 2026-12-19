@@ -22,7 +22,7 @@ func (p *DiffParser) GetDiff() string {
 	return string(bt)
 }
 
-func (p *DiffParser) Parse(diff string) (res.Lines, error) {
+func (p *DiffParser) Parse(diff string, exPack, exFiles []string) (res.Lines, error) {
 
 	if strings.TrimSpace(diff) == "" {
 		return res.Lines{}, res.ErrInvalidArgs
@@ -39,6 +39,19 @@ func (p *DiffParser) Parse(diff string) (res.Lines, error) {
 
 		if elem.NewName == "" {
 			continue
+		}
+
+		if res.HasInArray(elem.NewName, exPack) {
+			continue
+		}
+
+		if has, err := res.HasInGlobArray(elem.NewName, exFiles); err != nil {
+			log.Printf("fail parse diff, err:%v", err)
+			return res.Lines{}, err
+		} else {
+			if has {
+				continue
+			}
 		}
 
 		for _, innerElem := range elem.Hunks {
@@ -62,4 +75,13 @@ func (p *DiffParser) Parse(diff string) (res.Lines, error) {
 func isComm(line string) bool {
 	n_line := strings.TrimSpace(line)
 	return strings.HasPrefix(n_line, "//")
+}
+
+func hasInArray(main string, arr []string) bool {
+	for _, val := range arr {
+		if strings.Contains(main, val) {
+			return true
+		}
+	}
+	return false
 }

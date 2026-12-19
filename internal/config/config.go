@@ -282,6 +282,28 @@ func pickNonZero(vals ...float64) float64 {
 	return 0
 }
 
+// concatSlices объединяет несколько string-слайсов в один.
+func concatSlices(slices ...[]string) []string {
+	var result []string
+	for _, s := range slices {
+		result = append(result, s...)
+	}
+	return result
+}
+
+// dedup удаляет дубликаты из string-слайса, сохраняя порядок.
+func dedup(s []string) []string {
+	seen := make(map[string]struct{})
+	var result []string
+	for _, v := range s {
+		if _, ok := seen[v]; !ok {
+			seen[v] = struct{}{}
+			result = append(result, v)
+		}
+	}
+	return result
+}
+
 // ==================== Module Detection ====================
 
 // detectModulePath пытается прочитать module path из go.mod.
