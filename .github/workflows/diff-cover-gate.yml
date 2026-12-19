@@ -1,0 +1,41 @@
+name: Diff Coverage Gate
+
+on:
+  pull_request:
+    branches:
+      - main
+      - master
+      - develop
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pull-requests: write
+
+jobs:
+  diff-coverage:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout main repo
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Set up Go
+        uses: actions/setup-go@v5
+        with:
+          go-version: '1.21'
+
+      - name: Checkout diff-coverage-gate
+        uses: actions/checkout@v4
+        with:
+          repository: sergashtromb/diff-coverage-gate
+          path: diff-coverage-gate
+
+      - name: Generate coverage
+        run: go test ./... -coverprofile=cover.out -covermode=atomic
+
+      - name: Run diff-coverage-gate
+        run: go run ./diff-coverage-gate --config .github/diff-cover-cf.yaml --md --json
+        env:
+          GITHUB_STEP_SUMMARY: ${{ github.step_summary }}

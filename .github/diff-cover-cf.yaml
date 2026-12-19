@@ -1,0 +1,33 @@
+# Base branch or commit SHA for diff comparison
+base: origin/main
+
+# Path to the coverage profile file
+cover: cover.out
+
+# Minimum coverage threshold (0-100)
+threshold: 80
+
+# Enable markdown summary for GitHub (default: false)
+generate_markdown_summary: true
+
+# Enable JSON report (default: false)
+generate_json_report: true
+
+# Per-package coverage thresholds (package -> threshold %)
+package_thresholds:
+  internal/cover: 90
+  internal/diff: 85
+  internal/gate: 60
+
+# Exclude patterns
+exclude:
+  # Glob patterns for file exclusion
+  files:
+    - "**/*_test.go"
+    - "**/mocks/*.go"
+    - "main.go"
+
+  # Full Go package names to exclude
+  packages:
+    - "internal/mocks"
+    - "internal/testutils"
