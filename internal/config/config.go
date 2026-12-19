@@ -11,12 +11,13 @@
 // Она регистрирует флаги, парсит их, загружает YAML/env, валидирует.
 //
 // Оставшиеся поля:
-//   - Base            — базовая ветка/SHA для diff (diff/parser.go)
-//   - CoverProfile    — путь к coverprofile-файлу (cover/parser.go)
-//   - Threshold       — общий порог покрытия (gate.go)
-//   - ModulePath      — module path из go.mod (cover/parser.go)
-//   - ExcludeFiles    — glob-паттерны для исключения файлов (matcher)
-//   - ExcludePackages — Go-имена пакетов для исключения (matcher)
+//   - Base              — базовая ветка/SHA для diff (diff/parser.go)
+//   - CoverProfile      — путь к coverprofile-файлу (cover/parser.go)
+//   - Threshold          — общий порог покрытия (gate.go)
+//   - PackageThresholds — индивидуальные пороги по пакетам (gate.go)
+//   - ModulePath         — module path из go.mod (cover/parser.go)
+//   - ExcludeFiles       — glob-паттерны для исключения файлов (matcher)
+//   - ExcludePackages    — Go-имена пакетов для исключения (matcher)
 package config
 
 import (
@@ -43,6 +44,11 @@ type Config struct {
 	// Threshold — общий порог покрытия в процентах (0-100).
 	Threshold float64
 
+	// PackageThresholds — мапа порогов покрытия по пакетам:
+	// ключ — имя пакета (например, "internal/handler"), значение — порог в % (0-100).
+	// Если пакет указан здесь, для него используется индивидуальный порог вместо общего Threshold.
+	PackageThresholds map[string]int
+
 	// ModulePath — module path из go.mod (для нормализации путей в coverprofile).
 	ModulePath string
 
@@ -51,6 +57,12 @@ type Config struct {
 
 	// ExcludePackages — полные Go-имена пакетов для исключения (например, internal/mocks).
 	ExcludePackages []string
+
+	// GenerateMarkdownSummary — формировать ли markdown summary для GitHub.
+	GenerateMarkdownSummary bool
+
+	// GenerateJSONReport — формировать ли JSON report.
+	GenerateJSONReport bool
 }
 
 // ==================== Defaults ====================
@@ -58,11 +70,13 @@ type Config struct {
 // DefaultConfig возвращает конфигурацию со значениями по умолчанию.
 func DefaultConfig() Config {
 	return Config{
-		Base:            "origin/main",
-		Threshold:       80.0,
-		CoverProfile:    "cover.out",
-		ExcludeFiles:    []string{},
-		ExcludePackages: []string{},
+		Base:                    "origin/main",
+		Threshold:               80.0,
+		CoverProfile:            "cover.out",
+		ExcludeFiles:            []string{},
+		ExcludePackages:         []string{},
+		GenerateMarkdownSummary: true,
+		GenerateJSONReport:      true,
 	}
 }
 
@@ -70,10 +84,13 @@ func DefaultConfig() Config {
 
 // yamlConfig — внутренняя структура для парсинга YAML.
 type yamlConfig struct {
-	Base      string      `yaml:"base"`
-	Cover     string      `yaml:"cover"`
-	Threshold *float64    `yaml:"threshold"`
-	Exclude   yamlExclude `yaml:"exclude"`
+	Base                   string            `yaml:"base"`
+	Cover                  string            `yaml:"cover"`
+	Threshold              *float64          `yaml:"threshold"`
+	PackageThresholds      map[string]int    `yaml:"package_thresholds"`
+	Exclude                yamlExclude       `yaml:"exclude"`
+	GenerateMarkdownSummary *bool            `yaml:"generate_markdown_summary"`
+	GenerateJSONReport     *bool             `yaml:"generate_json_report"`
 }
 
 // yamlExclude — структура для секции exclude в YAML.
@@ -119,6 +136,15 @@ func LoadYAML(path string) (Config, error) {
 	if len(yc.Exclude.Packages) > 0 {
 		cfg.ExcludePackages = yc.Exclude.Packages
 	}
+	if len(yc.PackageThresholds) > 0 {
+		cfg.PackageThresholds = yc.PackageThresholds
+	}
+	if yc.GenerateMarkdownSummary != nil {
+		cfg.GenerateMarkdownSummary = *yc.GenerateMarkdownSummary
+	}
+	if yc.GenerateJSONReport != nil {
+		cfg.GenerateJSONReport = *yc.GenerateJSONReport
+	}
 
 	return cfg, nil
 }
@@ -130,10 +156,12 @@ func LoadYAML(path string) (Config, error) {
 //
 // Флаги:
 //
-//	--base         базовая ветка (по умолчанию origin/main)
-//	--cover        coverprofile файл (по умолчанию cover.out)
-//	--threshold    порог покрытия (по умолчанию 80)
-//	--config       путь к YAML-конфигу (опционально)
+//	--base          базовая ветка (по умолчанию origin/main)
+//	--cover         coverprofile файл (по умолчанию cover.out)
+//	--threshold     порог покрытия (по умолчанию 80)
+//	--config        путь к YAML-конфигу (опционально)
+//	--md            включить markdown summary для GitHub
+//	--json          включить JSON report
 //
 // Env-переменные:
 //
@@ -148,6 +176,8 @@ func Init() (Config, error) {
 	coverFlag := flag.String("cover", "cover.out", "coverage profile file")
 	thresholdFlag := flag.Float64("threshold", 80.0, "minimum coverage threshold (0-100)")
 	configFlag := flag.String("config", "", "path to YAML config file")
+	mdFlag := flag.Bool("md", false, "enable markdown summary for GitHub")
+	jsonFlag := flag.Bool("json", false, "enable JSON report")
 
 	// 2. Парсинг флагов
 	flag.Parse()
@@ -169,6 +199,12 @@ func Init() (Config, error) {
 	}
 	if *thresholdFlag != 80.0 {
 		cfg.Threshold = *thresholdFlag
+	}
+	if *mdFlag {
+		cfg.GenerateMarkdownSummary = true
+	}
+	if *jsonFlag {
+		cfg.GenerateJSONReport = true
 	}
 
 	// 6. Применение env-переменных (переопределяют флаги)
@@ -199,6 +235,9 @@ func Merge(first, second, third Config) Config {
 	cfg.ModulePath = pickNonEmpty(third.ModulePath, second.ModulePath, first.ModulePath)
 	cfg.ExcludeFiles = dedup(concatSlices(first.ExcludeFiles, second.ExcludeFiles, third.ExcludeFiles))
 	cfg.ExcludePackages = dedup(concatSlices(first.ExcludePackages, second.ExcludePackages, third.ExcludePackages))
+	cfg.PackageThresholds = mergeMaps(first.PackageThresholds, second.PackageThresholds, third.PackageThresholds)
+	cfg.GenerateMarkdownSummary = third.GenerateMarkdownSummary || second.GenerateMarkdownSummary || first.GenerateMarkdownSummary
+	cfg.GenerateJSONReport = third.GenerateJSONReport || second.GenerateJSONReport || first.GenerateJSONReport
 	return cfg
 }
 
@@ -211,6 +250,8 @@ func Merge(first, second, third Config) Config {
 //	DIFF_COVER_BASE=main
 //	DIFF_COVER_THRESHOLD=90
 //	DIFF_COVER_COVER=cover.out
+//	DIFF_COVER_GENERATE_MARKDOWN_SUMMARY=false
+//	DIFF_COVER_GENERATE_JSON_REPORT=false
 func (c *Config) ApplyEnv() {
 	if v := os.Getenv("DIFF_COVER_BASE"); v != "" {
 		c.Base = v
@@ -224,6 +265,14 @@ func (c *Config) ApplyEnv() {
 
 	if v := os.Getenv("DIFF_COVER_COVER"); v != "" {
 		c.CoverProfile = v
+	}
+
+	if v := os.Getenv("DIFF_COVER_GENERATE_MARKDOWN_SUMMARY"); v != "" {
+		c.GenerateMarkdownSummary = strings.EqualFold(v, "true") || v == "1"
+	}
+
+	if v := os.Getenv("DIFF_COVER_GENERATE_JSON_REPORT"); v != "" {
+		c.GenerateJSONReport = strings.EqualFold(v, "true") || v == "1"
 	}
 }
 
@@ -254,6 +303,9 @@ func (c *Config) Validate() error {
 	for _, pattern := range c.ExcludeFiles {
 		if pattern == "" {
 			return fmt.Errorf("excludeFiles содержит пустой паттерн")
+		}
+		if _, err := filepath.Match(pattern, "_"); err != nil {
+			return fmt.Errorf("некорректный glob-паттерн в excludeFiles: %q: %w", pattern, err)
 		}
 	}
 
@@ -299,6 +351,19 @@ func dedup(s []string) []string {
 		if _, ok := seen[v]; !ok {
 			seen[v] = struct{}{}
 			result = append(result, v)
+		}
+	}
+	return result
+}
+
+// mergeMaps объединяет несколько map[string]int в одну.
+// Более приоритетные мапы переопределяют значения менее приоритетных.
+// Порядок: first < second < third.
+func mergeMaps(maps ...map[string]int) map[string]int {
+	result := make(map[string]int)
+	for _, m := range maps {
+		for k, v := range m {
+			result[k] = v
 		}
 	}
 	return result

@@ -72,6 +72,8 @@ go install diff-coverage-gate@latest
 | `--cover` | `cover.out` | Coverage profile file path | Путь к файлу профиля покрытия |
 | `--threshold` | `80` | Minimum coverage threshold (0-100) | Минимальный порог покрытия (0-100) |
 | `--config` | (empty) | Path to YAML config file | Путь к YAML-файлу конфигурации |
+| `--md` | `false` | Enable markdown summary for GitHub | Включить markdown summary для GitHub |
+| `--json` | `false` | Enable JSON report | Включить JSON отчёт |
 
 ### Examples / Примеры
 
@@ -96,6 +98,11 @@ Create a config file (`config.yaml`):
 base: origin/master
 cover: cover.out
 threshold: 85
+generate_markdown_summary: true
+generate_json_report: true
+package_thresholds:
+  internal/handler: 90
+  internal/service: 85
 exclude:
   files:
     - "**/*_test.go"
@@ -111,6 +118,21 @@ Run with config:
 ./diff-coverage-gate.exe --config config.yaml
 ```
 
+#### Enable reports / Включение отчётов
+
+By default both reports are disabled. Use `--md` and/or `--json` flags to enable:
+
+```bash
+# Enable both reports
+./diff-coverage-gate.exe --md --json
+
+# Enable only markdown summary
+./diff-coverage-gate.exe --md
+
+# Enable only JSON report
+./diff-coverage-gate.exe --json
+```
+
 #### With environment variables / С переменными окружения
 
 Environment variables have the highest priority and override all other configuration sources.
@@ -120,6 +142,8 @@ Environment variables have the highest priority and override all other configura
 | `DIFF_COVER_BASE` | Base branch for diff | Базовая ветка для diff |
 | `DIFF_COVER_COVER` | Cover profile file | Файл профиля покрытия |
 | `DIFF_COVER_THRESHOLD` | Coverage threshold (0-100) | Порог покрытия (0-100) |
+| `DIFF_COVER_GENERATE_MARKDOWN_SUMMARY` | Enable markdown summary (`true`/`false`) | Включить markdown summary |
+| `DIFF_COVER_GENERATE_JSON_REPORT` | Enable JSON report (`true`/`false`) | Включить JSON отчёт |
 
 ```bash
 export DIFF_COVER_BASE=main
@@ -169,7 +193,7 @@ Configuration values are loaded in the following order (higher priority override
 
 1. **Defaults** — hardcoded default values
 2. **YAML config** — values from `--config` file
-3. **Command-line flags** — `--base`, `--cover`, `--threshold`
+3. **Command-line flags** — `--base`, `--cover`, `--threshold`, `--md`, `--json`
 4. **Environment variables** — `DIFF_COVER_*`
 
 ```
@@ -188,6 +212,18 @@ cover: cover.out
 # Minimum coverage threshold (0-100)
 threshold: 80
 
+# Enable markdown summary for GitHub (default: false)
+generate_markdown_summary: true
+
+# Enable JSON report (default: false)
+generate_json_report: true
+
+# Per-package coverage thresholds (package -> threshold %)
+package_thresholds:
+  internal/handler: 90
+  internal/service: 85
+  pkg/api: 95
+
 # Exclude patterns
 exclude:
   # Glob patterns for file exclusion
@@ -200,6 +236,14 @@ exclude:
     - "internal/mocks"
     - "internal/testutils"
 ```
+
+#### package_thresholds / Индивидуальные пороги по пакетам
+
+The `package_thresholds` field allows setting different coverage thresholds for specific packages. If a package is listed here, its individual threshold is used instead of the global `threshold`.
+
+| Key | Type | Description |
+|-----|------|-------------|
+| `package_thresholds.<package>` | `int` | Coverage threshold (%) for the specified package |
 
 ---
 
@@ -223,7 +267,7 @@ Uncovered lines:
 
 ### JSON report / JSON-отчёт
 
-Written to `diff_coverage_gate_<timestamp>.json`:
+Written to `diff_coverage_gate_<timestamp>.json` when `--json` flag is set or `generate_json_report: true` in YAML.
 
 ```json
 {
@@ -259,7 +303,7 @@ Written to `diff_coverage_gate_<timestamp>.json`:
 
 ### Markdown report / Markdown-отчёт
 
-Written to `$GITHUB_STEP_SUMMARY` when the environment variable is set (GitHub Actions integration).
+Written to `$GITHUB_STEP_SUMMARY` when `--md` flag is set or `generate_markdown_summary: true` in YAML, AND the `GITHUB_STEP_SUMMARY` environment variable is set (GitHub Actions integration).
 
 ---
 

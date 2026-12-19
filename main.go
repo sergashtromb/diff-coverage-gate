@@ -35,22 +35,29 @@ func main() {
 
 	resMatcher := matcher.Match(resDiff, resCover)
 
-	conc := gate.CheckByPercent(resMatcher.GetGlobalStatus(), int(config.Threshold), make(map[string]int))
+	conc := gate.CheckByPercent(resMatcher.GetGlobalStatus(), int(config.Threshold), config.PackageThresholds)
 
 	txtReport := report.MakeTextReport(conc, int(config.Threshold))
-	mdReport := report.MakeMDReport(conc, int(config.Threshold), map[string]int{})
-	jsonData := report.MakeJSONReport(conc, int(config.Threshold))
 
-	jsonName := fmt.Sprintf("diff_coverage_gate_%v.json", time.Now().Unix())
-	if err := os.WriteFile(jsonName, jsonData, 0644); err != nil {
-		fmt.Printf("fail write json report, err:%v", err)
-		os.Exit(1)
+	if config.GenerateJSONReport {
+
+		jsonData := report.MakeJSONReport(conc, int(config.Threshold))
+
+		jsonName := fmt.Sprintf("diff_coverage_gate_%v.json", time.Now().Unix())
+		if err := os.WriteFile(jsonName, jsonData, 0644); err != nil {
+			fmt.Printf("fail write json report, err:%v", err)
+			os.Exit(1)
+		}
 	}
 
-	if summaryPath := os.Getenv("GITHUB_STEP_SUMMARY"); summaryPath != "" {
-		if err := os.WriteFile(summaryPath, []byte(mdReport), 0644); err != nil {
-			fmt.Printf("fail write github summary, err:%v", err)
-			os.Exit(1)
+	if config.GenerateMarkdownSummary {
+
+		mdReport := report.MakeMDReport(conc, int(config.Threshold), config.PackageThresholds)
+		if summaryPath := os.Getenv("GITHUB_STEP_SUMMARY"); summaryPath != "" {
+			if err := os.WriteFile(summaryPath, []byte(mdReport), 0644); err != nil {
+				fmt.Printf("fail write github summary, err:%v", err)
+				os.Exit(1)
+			}
 		}
 	}
 
