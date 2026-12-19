@@ -75,8 +75,8 @@ func DefaultConfig() Config {
 		CoverProfile:            "cover.out",
 		ExcludeFiles:            []string{},
 		ExcludePackages:         []string{},
-		GenerateMarkdownSummary: true,
-		GenerateJSONReport:      true,
+		GenerateMarkdownSummary: false,
+		GenerateJSONReport:      false,
 	}
 }
 

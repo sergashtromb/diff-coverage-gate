@@ -80,12 +80,12 @@ func TestValidate_ExcludeFilesGlobValidation(t *testing.T) {
 func TestDefaultConfig_GenerateFlags(t *testing.T) {
 	cfg := DefaultConfig()
 
-	if !cfg.GenerateMarkdownSummary {
-		t.Errorf("expected GenerateMarkdownSummary to be true by default")
+	if cfg.GenerateMarkdownSummary {
+		t.Errorf("expected GenerateMarkdownSummary to be false by default")
 	}
 
-	if !cfg.GenerateJSONReport {
-		t.Errorf("expected GenerateJSONReport to be true by default")
+	if cfg.GenerateJSONReport {
+		t.Errorf("expected GenerateJSONReport to be false by default")
 	}
 }
 
@@ -250,13 +250,17 @@ func TestFlagCommandLine_GenerateFlags(t *testing.T) {
 
 	for name, tt := range tests {
 		t.Run(name, func(t *testing.T) {
-			// Создаём временный cover.out файл
-			tmpFile := t.TempDir() + "\\cover.out"
+			// Создаём временный cover.out файл в текущей директории
+			tmpFile := "C:\\temp\\diff_coverage_gate_test_cover_" + name + ".out"
+			if err := os.MkdirAll("C:\\temp", 0755); err != nil {
+				t.Skipf("cannot create temp dir: %v", err)
+			}
 			f, err := os.Create(tmpFile)
 			if err != nil {
 				t.Fatal(err)
 			}
 			f.Close()
+			defer os.Remove(tmpFile)
 
 			// Сохраняем и восстанавливаем args
 			oldArgs := os.Args

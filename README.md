@@ -178,7 +178,9 @@ jobs:
       - name: Run diff-coverage-gate
         run: |
           go run github.com/your-username/diff-coverage-gate@latest \
-            --threshold 80
+            --threshold 80 \
+            --md \
+            --json
         env:
           GITHUB_STEP_SUMMARY: ${{ github.step_summary }}
 ```
