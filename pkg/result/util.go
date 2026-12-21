@@ -16,10 +16,10 @@ func HasInArray(main string, arr []string) bool {
 }
 
 func hasGlobMatch(pattern, name string) (bool, error) {
-	// Конвертируем glob в regex:
-	// ** → .* (совпадает с чем угодно, включая /)
-	// *  → [^/]* (совпадает с чем угодно, кроме /)
-	// ?  → [^/] (совпадает с одним символом, кроме /)
+	return regexp.MatchString(ConvertPattern(pattern), name)
+}
+
+func ConvertPattern(pattern string) string {
 
 	regex := "^"
 	i := 0
@@ -44,7 +44,7 @@ func hasGlobMatch(pattern, name string) (bool, error) {
 	}
 	regex += "$"
 
-	return regexp.MatchString(regex, name)
+	return regex
 }
 
 func HasInGlobArray(main string, arrGlobs []string) (bool, error) {
@@ -56,6 +56,34 @@ func HasInGlobArray(main string, arrGlobs []string) (bool, error) {
 
 		if matched {
 			return true, nil
+		}
+
+		// Если паттерн содержит ** и не совпало с полным путём,
+		// пробуем совпадение по basename (убираем **/ из начала)
+		if strings.Contains(val, "**") {
+			base := filepath.Base(main)
+			basenamePattern := strings.TrimPrefix(val, "**/")
+			matched2, err := hasGlobMatch(basenamePattern, base)
+			if err != nil {
+				return false, err
+			}
+			if matched2 {
+				return true, nil
+			}
+		}
+	}
+
+	return false, nil
+}
+
+func HasInRegex(main string, arrGlobs []string, regex map[string]*regexp.Regexp) (bool, error) {
+	for _, val := range arrGlobs {
+
+		reg, ok := regex[val]
+		if ok && reg != nil {
+			if reg.MatchString(main) {
+				return true, nil
+			}
 		}
 
 		// Если паттерн содержит ** и не совпало с полным путём,

@@ -21,10 +21,12 @@ package config
 
 import (
 	"bufio"
+	"diff-coverage-gate/pkg/result"
 	"flag"
 	"fmt"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strconv"
 	"strings"
 
@@ -64,6 +66,8 @@ type Config struct {
 
 	// GenerateJSONReport — формировать ли JSON report.
 	GenerateJSONReport bool
+
+	ComplRegex map[string]*regexp.Regexp
 }
 
 // ==================== Defaults ====================
@@ -252,6 +256,12 @@ func Init() (Config, error) {
 	// 10. Валидация
 	if err := cfg.Validate(); err != nil {
 		return Config{}, fmt.Errorf("validate config: %w", err)
+	}
+
+	cfg.ComplRegex = map[string]*regexp.Regexp{}
+
+	for _, val := range cfg.ExcludeFiles {
+		cfg.ComplRegex[val] = regexp.MustCompile(result.ConvertPattern(val))
 	}
 
 	return cfg, nil

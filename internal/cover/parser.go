@@ -5,6 +5,7 @@ import (
 	"diff-coverage-gate/pkg/result"
 	"log"
 	"os"
+	"regexp"
 	"strings"
 
 	"golang.org/x/tools/cover"
@@ -12,7 +13,7 @@ import (
 
 type CoverParser struct{}
 
-func (cp *CoverParser) Parse(fileName string, modulName string, exPack, exFiles []string) (result.Lines, error) {
+func (cp *CoverParser) Parse(fileName string, modulName string, exPack, exFiles []string, reg map[string]*regexp.Regexp) (result.Lines, error) {
 
 	info, err := os.Stat(fileName)
 	if err != nil {
@@ -40,7 +41,7 @@ func (cp *CoverParser) Parse(fileName string, modulName string, exPack, exFiles 
 			continue
 		}
 
-		if has, err := result.HasInGlobArray(normalizeName, exFiles); err != nil {
+		if has, err := result.HasInRegex(normalizeName, exFiles, reg); err != nil {
 			log.Printf("fail parse cover, uncorrect glob pattern, err:%v", err)
 			return result.Lines{}, err
 		} else {

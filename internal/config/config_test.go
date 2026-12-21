@@ -398,6 +398,58 @@ generate_json_report: true
 	}
 }
 
+func TestInit_PopulatesCompiledRegex(t *testing.T) {
+	coverPath := createTempCover(t)
+	yamlPath := filepath.Join(t.TempDir(), "config.yaml")
+
+	yamlContent := `
+base: main
+threshold: 80
+exclude:
+  files:
+    - "*_test.go"
+    - "internal/mocks/*.go"
+`
+	if err := os.WriteFile(yamlPath, []byte(yamlContent), 0644); err != nil {
+		t.Fatal(err)
+	}
+
+	oldArgs := os.Args
+	oldCmd := flag.CommandLine
+	defer func() {
+		os.Args = oldArgs
+		flag.CommandLine = oldCmd
+	}()
+
+	os.Args = []string{"diff-cover", "--config", yamlPath, "--cover", coverPath}
+	flag.CommandLine = flag.NewFlagSet(os.Args[0], flag.ContinueOnError)
+
+	cfg, err := Init()
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+
+	if cfg.ComplRegex == nil {
+		t.Fatal("expected ComplRegex to be populated, got nil")
+	}
+
+	if len(cfg.ComplRegex) != 2 {
+		t.Fatalf("expected 2 compiled regex, got %d", len(cfg.ComplRegex))
+	}
+
+	if cfg.ComplRegex["*_test.go"] == nil {
+		t.Error("expected compiled regex for \"*_test.go\", got nil")
+	}
+
+	if cfg.ComplRegex["internal/mocks/*.go"] == nil {
+		t.Error("expected compiled regex for \"internal/mocks/*.go\", got nil")
+	}
+
+	if cfg.ComplRegex["nonexistent.go"] != nil {
+		t.Error("expected nil for non-existing pattern, got compiled regex")
+	}
+}
+
 func TestParseModulePath(t *testing.T) {
 	tests := map[string]struct {
 		goMod string

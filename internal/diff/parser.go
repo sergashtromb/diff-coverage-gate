@@ -5,6 +5,7 @@ import (
 	res "diff-coverage-gate/pkg/result"
 	"log"
 	"os/exec"
+	"regexp"
 	"strings"
 
 	"github.com/waigani/diffparser"
@@ -32,7 +33,7 @@ func (p *DiffParser) GetDiff(branch string) (string, error) {
 	return string(bt), nil
 }
 
-func (p *DiffParser) Parse(diff string, exPack, exFiles []string) (res.Lines, error) {
+func (p *DiffParser) Parse(diff string, exPack, exFiles []string, regs map[string]*regexp.Regexp) (res.Lines, error) {
 
 	if strings.TrimSpace(diff) == "" {
 		log.Println("fail parse diff, diff is empty")
@@ -52,7 +53,7 @@ func (p *DiffParser) Parse(diff string, exPack, exFiles []string) (res.Lines, er
 			continue
 		}
 
-		if has, err := res.HasInGlobArray(elem.NewName, exFiles); err != nil {
+		if has, err := res.HasInRegex(elem.NewName, exFiles, regs); err != nil {
 			log.Printf("fail parse diff, err:%v", err)
 			return res.Lines{}, err
 		} else {
