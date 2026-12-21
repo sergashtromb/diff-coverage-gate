@@ -159,7 +159,7 @@ index ccc3333..ddd4444 100644
 				return l
 			}(),
 		},
-		"single line hunk header without count": {
+		"non-go file VERSION skipped": {
 			diff: `diff --git a/VERSION b/VERSION
 index 1111111..2222222 100644
 --- a/VERSION
@@ -167,13 +167,9 @@ index 1111111..2222222 100644
 @@ -1 +1 @@
 -1.0.0
 +1.0.1`,
-			expected: func() result.Lines {
-				l := result.NewLines()
-				l.AddSE("VERSION", 1)
-				return l
-			}(),
+			expected: result.Lines{},
 		},
-		"no newline at end of file marker": {
+		"non-go file README.md skipped": {
 			diff: `diff --git a/README.md b/README.md
 index 3333333..4444444 100644
 --- a/README.md
@@ -185,12 +181,7 @@ index 3333333..4444444 100644
 +New description
 +Added details
 \ No newline at end of file`,
-			expected: func() result.Lines {
-				l := result.NewLines()
-				l.AddSE("README.md", 2)
-				l.AddSE("README.md", 3)
-				return l
-			}(),
+			expected: result.Lines{},
 		},
 		"only lines deleted in existing file": {
 			diff: `diff --git a/internal/utils/helper.go b/internal/utils/helper.go
@@ -205,7 +196,7 @@ index 5555555..6666666 100644
  }`,
 			expected: result.Lines{},
 		},
-		"binary file changed": {
+		"binary file changed (not .go) skipped": {
 			diff: `diff --git a/assets/logo.png b/assets/logo.png
 index 7777777..8888888 100644
 Binary files a/assets/logo.png and b/assets/logo.png differ`,

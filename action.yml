@@ -23,12 +23,14 @@ runs:
         if [ "$ARCH" = "aarch64" ] || [ "$ARCH" = "arm64" ]; then ARCH="arm64"; fi
 
         ASSET="diff-coverage-gate_${OS}_${ARCH}.tar.gz"
-        
+        REPO="sergashtromb/diff-coverage-gate"
+
         if [ "${{ inputs.version }}" = "latest" ]; then
-          URL="https://github.com{ASSET}"
+          URL="https://github.com{REPO}/releases/latest/download/${ASSET}"
         else
-          URL="https://github.com{{ inputs.version }}/${ASSET}"
+          URL="https://github.com{REPO}/releases/download/${{ inputs.version }}/${ASSET}"
         fi
 
-        curl -sL "$URL" | tar -xz diff-coverage-gate
+        echo "Downloading from $URL"
+        curl -fsSL "$URL" | tar -xz diff-coverage-gate
         ./diff-coverage-gate ${{ inputs.args }}

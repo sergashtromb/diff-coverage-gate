@@ -29,6 +29,9 @@ go.work.sum
 # env file
 .env
 
+
+/bench/profiles/
+/bench/repors/
 # Editor/IDE
 # .idea/
 # .vscode/
