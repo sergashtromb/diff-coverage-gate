@@ -8,12 +8,12 @@ import (
 func TestParseGitDiff(t *testing.T) {
 	p := DiffParser{}
 	tests := map[string]struct {
-		diff              string
-		expected          result.Lines
-		isError           bool
-		retError          error
-		excludePackages   []string
-		excludeFiles      []string
+		diff            string
+		expected        result.Lines
+		isError         bool
+		retError        error
+		excludePackages []string
+		excludeFiles    []string
 	}{
 		"modification of existing file": {
 			diff: `diff --git a/internal/service/user.go b/internal/service/user.go
@@ -226,8 +226,8 @@ index 0000000..1111111
 +func (m *MockService) Get(id string) {}
 +
 +func (m *MockService) Save(u *User) {}`,
-			expected:          result.Lines{},
-			excludePackages:   []string{"mocks"},
+			expected:        result.Lines{},
+			excludePackages: []string{"mocks"},
 		},
 		"multiple excluded packages": {
 			diff: `diff --git a/internal/mocks/user_service.go b/internal/mocks/user_service.go
@@ -267,8 +267,8 @@ index 0000000..4a91c12
 +package validator
 +
 +func IsValidEmail(email string) bool { return true }`,
-			expected:          result.Lines{},
-			excludePackages:   []string{"pkg/validator"},
+			expected:        result.Lines{},
+			excludePackages: []string{"pkg/validator"},
 		},
 		"no exclusion empty array": {
 			diff: `diff --git a/internal/service/user.go b/internal/service/user.go
@@ -403,6 +403,22 @@ index 83db48f..f735c2d 100644
 			}(),
 			excludePackages: []string{},
 			excludeFiles:    []string{"**/handler.go"},
+		},
+		"delete function with zero added lines in hunk": {
+			diff: `diff --git a/internal/diff/parser.go b/internal/diff/parser.go
+index f5218c5..668ca62 100644
+--- a/internal/diff/parser.go
++++ b/internal/diff/parser.go
+@@ -82,9 +81,0 @@ func isComm(line string) bool {
+ -func hasInArray(main string, arr []string) bool {
+ -	for _, val := range arr {
+ -		if strings.Contains(main, val) {
+ -			return true
+ -		}
+ -	}
+ -	return false
+ -}`,
+			expected: result.Lines{},
 		},
 	}
 

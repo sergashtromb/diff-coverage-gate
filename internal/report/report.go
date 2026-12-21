@@ -188,3 +188,12 @@ func MakeMDReport(conc result.Conclusion, globalPercent int, packPercent map[str
 
 	return text.String()
 }
+
+func MakeMDEmptyDiffReport() string {
+	data := make([]byte, 0)
+
+	buff := bytes.NewBuffer(data)
+
+	text := markdown.NewMarkdown(buff).H2("No added and change lines")
+	return text.String()
+}
