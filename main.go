@@ -38,6 +38,21 @@ func main() {
 		os.Exit(1)
 	}
 
+	if resDiff.CountAll() == 0 {
+		if config.GenerateMarkdownSummary {
+			mdReport := report.MakeMDEmptyDiffReport()
+			if summaryPath := os.Getenv("GITHUB_STEP_SUMMARY"); summaryPath != "" {
+				if err := os.WriteFile(summaryPath, []byte(mdReport), 0644); err != nil {
+					fmt.Printf("fail write github summary, err:%v", err)
+					os.Exit(0)
+				}
+			}
+		}
+
+		fmt.Println("No added and change lines")
+		os.Exit(0)
+	}
+
 	resMatcher := matcher.Match(resDiff, resCover)
 
 	conc := gate.CheckByPercent(resMatcher.GetGlobalStatus(), int(config.Threshold), config.PackageThresholds)
