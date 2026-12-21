@@ -18,10 +18,30 @@ const (
 )
 
 type Report struct {
-	Overall   LinesStatus    `json:"overall"`
-	Threshold int            `json:"threshold"`
-	Packages  map[string]any `json:"packages"`
-	Passed    bool           `json:"passed"`
+	Overall   LinesStatus           `json:"overall"`
+	Threshold int                   `json:"threshold"`
+	Packages  map[string]PackReport `json:"packages"`
+	Passed    bool                  `json:"passed"`
+}
+
+type PackReport struct {
+	Covered      int  `json:"covered"`
+	UnCovered    int  `json:"uncovered"`
+	NotInstrum   int  `json:"not_instrumented"`
+	ChangeEx     int  `json:"change_ex"`
+	CoverPercent int  `json:"cover_percent"`
+	Passed       bool `json:"passed"`
+}
+
+func NewPackReport(stat LinesStatus, passed bool) PackReport {
+	return PackReport{
+		Covered:      stat.Covered,
+		UnCovered:    stat.UnCovered,
+		NotInstrum:   stat.NotInstrumented,
+		ChangeEx:     stat.ChangeEx,
+		CoverPercent: stat.CoverPercent,
+		Passed:       passed,
+	}
 }
 
 type Conclusion struct {

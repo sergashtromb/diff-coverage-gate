@@ -1,0 +1,36 @@
+﻿goos: windows
+goarch: amd64
+pkg: diff-coverage-gate/bench
+cpu: 12th Gen Intel(R) Core(TM) i3-12100F
+BenchmarkMakeTextReport-8   	     100	  56388071 ns/op	54478432 B/op	    7235 allocs/op
+BenchmarkMakeTextReport-8   	      34	  49650809 ns/op	54596146 B/op	    7231 allocs/op
+BenchmarkMakeTextReport-8   	      33	  47573524 ns/op	54559587 B/op	    7239 allocs/op
+BenchmarkMakeTextReport-8   	      25	  45298304 ns/op	54745510 B/op	    7245 allocs/op
+BenchmarkMakeTextReport-8   	      26	  48110054 ns/op	54517780 B/op	    7231 allocs/op
+BenchmarkMakeTextReport-8   	      33	  44351733 ns/op	54544862 B/op	    7228 allocs/op
+BenchmarkMakeTextReport-8   	      37	  42035903 ns/op	54938578 B/op	    7251 allocs/op
+BenchmarkMakeTextReport-8   	      34	  39271376 ns/op	54642328 B/op	    7233 allocs/op
+BenchmarkMakeTextReport-8   	     100	  37259511 ns/op	54651116 B/op	    7235 allocs/op
+BenchmarkMakeTextReport-8   	      58	  36211834 ns/op	54633444 B/op	    7236 allocs/op
+BenchmarkMakeJSONReport-8   	   10000	    102061 ns/op	   52450 B/op	     699 allocs/op
+BenchmarkMakeJSONReport-8   	   10000	    104048 ns/op	   52470 B/op	     699 allocs/op
+BenchmarkMakeJSONReport-8   	   13105	     92292 ns/op	   52457 B/op	     699 allocs/op
+BenchmarkMakeJSONReport-8   	   13053	     95604 ns/op	   52451 B/op	     699 allocs/op
+BenchmarkMakeJSONReport-8   	   13042	     91634 ns/op	   52446 B/op	     699 allocs/op
+BenchmarkMakeJSONReport-8   	   12903	     99370 ns/op	   52446 B/op	     699 allocs/op
+BenchmarkMakeJSONReport-8   	   13074	     92737 ns/op	   52464 B/op	     699 allocs/op
+BenchmarkMakeJSONReport-8   	   13002	    100281 ns/op	   52473 B/op	     699 allocs/op
+BenchmarkMakeJSONReport-8   	   12940	     91709 ns/op	   52501 B/op	     699 allocs/op
+BenchmarkMakeJSONReport-8   	   13837	     90530 ns/op	   52456 B/op	     699 allocs/op
+BenchmarkMakeMDReport-8     	    1380	    855400 ns/op	  619996 B/op	   11218 allocs/op
+BenchmarkMakeMDReport-8     	    1551	    807210 ns/op	  619779 B/op	   11218 allocs/op
+BenchmarkMakeMDReport-8     	    1650	    825501 ns/op	  619575 B/op	   11218 allocs/op
+BenchmarkMakeMDReport-8     	    1624	    814992 ns/op	  619839 B/op	   11218 allocs/op
+BenchmarkMakeMDReport-8     	    1598	    861919 ns/op	  619726 B/op	   11218 allocs/op
+BenchmarkMakeMDReport-8     	    1280	    855282 ns/op	  619894 B/op	   11218 allocs/op
+BenchmarkMakeMDReport-8     	    1557	    812868 ns/op	  620059 B/op	   11218 allocs/op
+BenchmarkMakeMDReport-8     	    1521	    792913 ns/op	  619928 B/op	   11218 allocs/op
+BenchmarkMakeMDReport-8     	    1570	    830156 ns/op	  619461 B/op	   11218 allocs/op
+BenchmarkMakeMDReport-8     	    1251	    806464 ns/op	  619109 B/op	   11218 allocs/op
+PASS
+ok  	diff-coverage-gate/bench	63.124s
