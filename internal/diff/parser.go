@@ -12,14 +12,24 @@ import (
 
 type DiffParser struct{}
 
-func (p *DiffParser) GetDiff() string {
-	diff := exec.Command("git", "diff", "-w", "--ignore-blank-lines", "--diff-filter=AM")
-	bt, err := diff.Output()
-	if err != nil {
-		log.Fatalf("error read git diff, err:%v", err)
+func (p *DiffParser) GetDiff(branch string) (string, error) {
+
+	args := []string{"diff", "--diff-filter=AM", "-U0"}
+	if branch == "" {
+		log.Println("fail parse diff main branch in empty")
+		return "", res.ErrInvalidArgs
 	}
 
-	return string(bt)
+	args = append(args, branch+"...HEAD")
+
+	diff := exec.Command("git", args...)
+	bt, err := diff.Output()
+	if err != nil {
+		log.Printf("error read git diff, err:%v", err)
+		return "", err
+	}
+
+	return string(bt), nil
 }
 
 func (p *DiffParser) Parse(diff string, exPack, exFiles []string) (res.Lines, error) {
