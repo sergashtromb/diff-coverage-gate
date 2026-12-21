@@ -50,7 +50,7 @@ func main() {
 		}
 
 		fmt.Println("No added and change lines")
-		os.Exit(0)
+		os.Exit(1)
 	}
 
 	resMatcher := matcher.Match(resDiff, resCover)
