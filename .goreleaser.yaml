@@ -1,0 +1,26 @@
+version: 2
+
+builds:
+  - env:
+      - CGO_ENABLED=0 # Статическая компиляция без зависимостей от системы
+    goos:
+      - linux
+      - darwin
+      - windows
+    goarch:
+      - amd64
+      - arm64
+    ldflags:
+      - -s -w # Уменьшает размер бинарника (вырезает отладочную информацию)
+
+archives:
+  - format: tar.gz
+    # Для Windows делаем zip
+    format_overrides:
+      - goos: windows
+        format: zip
+    # Удобное имя архива без версии, чтобы скрипт скачивания не усложнялся
+    name_template: "{{ .ProjectName }}_{{ .Os }}_{{ .Arch }}"
+
+checksum:
+  name_template: 'checksums.txt'

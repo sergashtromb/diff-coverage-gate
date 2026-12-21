@@ -21,16 +21,17 @@ jobs:
         with:
           fetch-depth: 0
 
-      - name: Set up Go
-        uses: actions/setup-go@v5
-        with:
-          go-version: '1.21'
-
       - name: Checkout diff-coverage-gate
         uses: actions/checkout@v4
         with:
           repository: sergashtromb/diff-coverage-gate
           path: diff-coverage-gate
+
+      - name: Set up Go
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: diff-coverage-gate/go.mod
+          cache-dependency-path: diff-coverage-gate/go.sum
 
       - name: Build diff-coverage-gate
         run: go build -o diff-coverage-gate .
