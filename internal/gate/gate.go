@@ -26,3 +26,12 @@ func CheckByPercent(globalState result.GlobalStatus, globalPercent int, packPerc
 
 	return conc
 }
+
+func IsPassedByPackage(packs map[string]bool) bool {
+	for _, val := range packs {
+		if !val {
+			return false
+		}
+	}
+	return true
+}

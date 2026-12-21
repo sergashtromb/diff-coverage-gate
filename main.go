@@ -84,6 +84,13 @@ func main() {
 	fmt.Printf("%v\n", txtReport)
 
 	if conc.Passed {
+		if len(config.PackageThresholds) > 0 {
+			if gate.IsPassedByPackage(conc.PackagesPassed) {
+				os.Exit(0)
+			} else {
+				os.Exit(1)
+			}
+		}
 		os.Exit(0)
 	}
 
