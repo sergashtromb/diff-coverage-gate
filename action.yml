@@ -1,0 +1,34 @@
+name: 'Diff Coverage Gate'
+description: 'Checks test coverage for changed lines in Git diff'
+
+inputs:
+  version:
+    description: 'Version of diff-coverage-gate to use (e.g. v0.1.0 or latest)'
+    required: false
+    default: 'latest'
+  args:
+    description: 'Arguments to pass to diff-coverage-gate'
+    required: false
+    default: ''
+
+runs:
+  using: 'composite'
+  steps:
+    - name: Download and Run Diff Coverage Gate
+      shell: bash
+      run: |
+        OS=$(uname -s | tr '[:upper:]' '[:lower:]')
+        ARCH=$(uname -m)
+        if [ "$ARCH" = "x86_64" ]; then ARCH="amd64"; fi
+        if [ "$ARCH" = "aarch64" ] || [ "$ARCH" = "arm64" ]; then ARCH="arm64"; fi
+
+        ASSET="diff-coverage-gate_${OS}_${ARCH}.tar.gz"
+        
+        if [ "${{ inputs.version }}" = "latest" ]; then
+          URL="https://github.com{ASSET}"
+        else
+          URL="https://github.com{{ inputs.version }}/${ASSET}"
+        fi
+
+        curl -sL "$URL" | tar -xz diff-coverage-gate
+        ./diff-coverage-gate ${{ inputs.args }}
