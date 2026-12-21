@@ -31,6 +31,7 @@ runs:
           URL="https://github.com{REPO}/releases/download/${{ inputs.version }}/${ASSET}"
         fi
 
+
         echo "Downloading from $URL"
         curl -fsSL "$URL" | tar -xz diff-coverage-gate
         ./diff-coverage-gate ${{ inputs.args }}
