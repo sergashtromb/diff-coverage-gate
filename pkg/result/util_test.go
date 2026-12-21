@@ -717,3 +717,224 @@ func match(re, s string) bool {
 	m, _ := regexp.MatchString(re, s)
 	return m
 }
+
+func TestHasInRegex(t *testing.T) {
+	tests := []struct {
+		name    string
+		main    string
+		arr     []string
+		regex   map[string]*regexp.Regexp
+		want    bool
+		wantErr bool
+	}{
+		{
+			name:    "empty array",
+			main:    "pkg/main.go",
+			arr:     []string{},
+			regex:   map[string]*regexp.Regexp{},
+			want:    false,
+			wantErr: false,
+		},
+		{
+			name:    "nil array",
+			main:    "pkg/main.go",
+			arr:     nil,
+			regex:   map[string]*regexp.Regexp{},
+			want:    false,
+			wantErr: false,
+		},
+		{
+			name:    "nil regex map",
+			main:    "pkg/main.go",
+			arr:     []string{"pkg/main.go"},
+			regex:   nil,
+			want:    false,
+			wantErr: false,
+		},
+		{
+			name:    "empty regex map",
+			main:    "pkg/main.go",
+			arr:     []string{"pkg/main.go"},
+			regex:   map[string]*regexp.Regexp{},
+			want:    false,
+			wantErr: false,
+		},
+		{
+			name:    "regex match",
+			main:    "pkg/main.go",
+			arr:     []string{"pkg/main.go"},
+			regex:   map[string]*regexp.Regexp{"pkg/main.go": regexp.MustCompile("^pkg/main\\.go$")},
+			want:    true,
+			wantErr: false,
+		},
+		{
+			name:    "regex no match",
+			main:    "pkg/main.go",
+			arr:     []string{"pkg/main.go"},
+			regex:   map[string]*regexp.Regexp{"pkg/main.go": regexp.MustCompile("^pkg/util\\.go$")},
+			want:    false,
+			wantErr: false,
+		},
+		{
+			name:    "regex nil entry",
+			main:    "pkg/main.go",
+			arr:     []string{"pkg/main.go"},
+			regex:   map[string]*regexp.Regexp{"pkg/main.go": nil},
+			want:    false,
+			wantErr: false,
+		},
+		{
+			name:    "regex with wildcard pattern",
+			main:    "pkg/test_main.go",
+			arr:     []string{"pkg/test_.*\\.go"},
+			regex:   map[string]*regexp.Regexp{"pkg/test_.*\\.go": regexp.MustCompile("^pkg/test_.*\\.go$")},
+			want:    true,
+			wantErr: false,
+		},
+		{
+			name:    "multiple patterns first matches via regex",
+			main:    "pkg/main.go",
+			arr:     []string{"pkg/main.go", "pkg/util.go"},
+			regex:   map[string]*regexp.Regexp{"pkg/main.go": regexp.MustCompile("^pkg/main\\.go$")},
+			want:    true,
+			wantErr: false,
+		},
+		{
+			name:    "multiple patterns second matches via regex",
+			main:    "pkg/util.go",
+			arr:     []string{"pkg/main.go", "pkg/util.go"},
+			regex:   map[string]*regexp.Regexp{"pkg/util.go": regexp.MustCompile("^pkg/util\\.go$")},
+			want:    true,
+			wantErr: false,
+		},
+		{
+			name:    "multiple patterns none match",
+			main:    "pkg/main.go",
+			arr:     []string{"pkg/util.go", "vendor/*.go"},
+			regex:   map[string]*regexp.Regexp{"pkg/util.go": regexp.MustCompile("^pkg/util\\.go$")},
+			want:    false,
+			wantErr: false,
+		},
+		// Basename fallback for ** patterns when regex is not present
+		{
+			name:    "double star basename fallback matches",
+			main:    "some/deep/path/main.go",
+			arr:     []string{"**/main.go"},
+			regex:   map[string]*regexp.Regexp{},
+			want:    true,
+			wantErr: false,
+		},
+		{
+			name:    "double star basename fallback no match",
+			main:    "some/deep/path/util.go",
+			arr:     []string{"**/main.go"},
+			regex:   map[string]*regexp.Regexp{},
+			want:    false,
+			wantErr: false,
+		},
+		// Regex match takes priority over basename fallback
+		{
+			name:    "regex match before basename fallback",
+			main:    "main.go",
+			arr:     []string{"**/main.go"},
+			regex:   map[string]*regexp.Regexp{"**/main.go": regexp.MustCompile("^main\\.go$")},
+			want:    true,
+			wantErr: false,
+		},
+		// Regex match with complex patterns
+		{
+			name:    "regex with character class",
+			main:    "pkg/test1.go",
+			arr:     []string{"pkg/test[0-9]+\\.go"},
+			regex:   map[string]*regexp.Regexp{"pkg/test[0-9]+\\.go": regexp.MustCompile(`^pkg/test[0-9]+\.go$`)},
+			want:    true,
+			wantErr: false,
+		},
+		{
+			name:    "regex with optional group",
+			main:    "pkg/test.go",
+			arr:     []string{"pkg/test(-backup)?\\.go"},
+			regex:   map[string]*regexp.Regexp{"pkg/test(-backup)?\\.go": regexp.MustCompile(`^pkg/test(-backup)?\.go$`)},
+			want:    true,
+			wantErr: false,
+		},
+		{
+			name:    "regex with anchor no match",
+			main:    "xpkg/main.go",
+			arr:     []string{"^pkg/main\\.go$"},
+			regex:   map[string]*regexp.Regexp{"^pkg/main\\.go$": regexp.MustCompile(`^pkg/main\.go$`)},
+			want:    false,
+			wantErr: false,
+		},
+		{
+			name:    "regex match at start",
+			main:    "pkg/main.go",
+			arr:     []string{"^pkg/main\\.go$"},
+			regex:   map[string]*regexp.Regexp{"^pkg/main\\.go$": regexp.MustCompile(`^pkg/main\.go$`)},
+			want:    true,
+			wantErr: false,
+		},
+		// Full path matching
+		{
+			name:    "full path regex match",
+			main:    "/home/user/project/pkg/main.go",
+			arr:     []string{"/home/user/project/pkg/main.go"},
+			regex:   map[string]*regexp.Regexp{"/home/user/project/pkg/main.go": regexp.MustCompile(`^/home/user/project/pkg/main\.go$`)},
+			want:    true,
+			wantErr: false,
+		},
+		// Case sensitivity
+		{
+			name:    "regex case sensitive no match",
+			main:    "pkg/Main.go",
+			arr:     []string{"pkg/main.go"},
+			regex:   map[string]*regexp.Regexp{"pkg/main.go": regexp.MustCompile(`^pkg/main\.go$`)},
+			want:    false,
+			wantErr: false,
+		},
+		{
+			name:    "regex case sensitive match",
+			main:    "pkg/Main.go",
+			arr:     []string{"pkg/Main.go"},
+			regex:   map[string]*regexp.Regexp{"pkg/Main.go": regexp.MustCompile(`^pkg/Main\.go$`)},
+			want:    true,
+			wantErr: false,
+		},
+		// Empty main string
+		{
+			name:    "empty main with empty regex",
+			main:    "",
+			arr:     []string{""},
+			regex:   map[string]*regexp.Regexp{"": regexp.MustCompile(`^$`)},
+			want:    true,
+			wantErr: false,
+		},
+		{
+			name:    "empty main no match",
+			main:    "",
+			arr:     []string{"pkg/main.go"},
+			regex:   map[string]*regexp.Regexp{"pkg/main.go": regexp.MustCompile(`^pkg/main\.go$`)},
+			want:    false,
+			wantErr: false,
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got, err := HasInRegex(tt.main, tt.arr, tt.regex)
+			if tt.wantErr {
+				if err == nil {
+					t.Errorf("HasInRegex(%q, %v, %v) expected error, got nil", tt.main, tt.arr, tt.regex)
+				}
+				return
+			}
+			if err != nil {
+				t.Errorf("HasInRegex(%q, %v, %v) unexpected error: %v", tt.main, tt.arr, tt.regex, err)
+				return
+			}
+			if got != tt.want {
+				t.Errorf("HasInRegex(%q, %v, %v) = %v, want %v", tt.main, tt.arr, tt.regex, got, tt.want)
+			}
+		})
+	}
+}

@@ -35,3 +35,6 @@ exclude:
     - "internal/mocks"
     - "internal/testutils"
     - "bench"
+    - ".github"
+    - ".vscode"
+    - "docs"
