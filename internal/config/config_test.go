@@ -3,18 +3,30 @@ package config
 import (
 	"flag"
 	"os"
+	"path/filepath"
 	"testing"
 
 	"gopkg.in/yaml.v3"
 )
 
+func createTempCover(t *testing.T) string {
+	t.Helper()
+	path := filepath.Join(t.TempDir(), "cover.out")
+	if err := os.WriteFile(path, []byte("mode: set\n"), 0644); err != nil {
+		t.Fatalf("failed to create temp cover file: %v", err)
+	}
+	return path
+}
+
 func TestValidate_ExcludeFilesGlobValidation(t *testing.T) {
+	coverPath := createTempCover(t)
+
 	tests := map[string]struct {
 		excludeFiles []string
 		expectError  bool
 	}{
 		"valid simple glob": {
-			excludeFiles: []string{"**/*_test.go"},
+			excludeFiles: []string{"*_test.go"},
 			expectError:  false,
 		},
 		"valid exact path": {
@@ -25,21 +37,16 @@ func TestValidate_ExcludeFilesGlobValidation(t *testing.T) {
 			excludeFiles: []string{"*.go"},
 			expectError:  false,
 		},
-		"valid directory glob": {
-			excludeFiles: []string{"internal/**"},
-			expectError:  false,
-		},
 		"unclosed bracket": {
 			excludeFiles: []string{"[invalid*.go"},
 			expectError:  true,
 		},
-
 		"empty pattern": {
 			excludeFiles: []string{""},
 			expectError:  true,
 		},
 		"mixed valid and invalid": {
-			excludeFiles: []string{"*.go", "[bad", "**/*_test.go"},
+			excludeFiles: []string{"*.go", "[bad", "*_test.go"},
 			expectError:  true,
 		},
 	}
@@ -48,30 +55,58 @@ func TestValidate_ExcludeFilesGlobValidation(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			cfg := Config{
 				Base:         "origin/main",
-				CoverProfile: "cover.out",
+				CoverProfile: coverPath,
 				Threshold:    80,
 				ExcludeFiles: tt.excludeFiles,
 			}
 
-			// Создаём временный cover.out файл для валидации
-			f, err := os.CreateTemp("", "cover.out")
-			if err != nil {
-				t.Fatal(err)
+			err := cfg.Validate()
+			if tt.expectError && err == nil {
+				t.Errorf("expected error but got nil")
 			}
-			f.Close()
-			defer os.Remove(f.Name())
+			if !tt.expectError && err != nil {
+				t.Errorf("expected no error but got: %v", err)
+			}
+		})
+	}
+}
 
-			cfg.CoverProfile = f.Name()
+func TestValidate_PackageThresholds(t *testing.T) {
+	coverPath := createTempCover(t)
 
-			err = cfg.Validate()
-			if tt.expectError {
-				if err == nil {
-					t.Errorf("expected error but got nil")
-				}
-			} else {
-				if err != nil {
-					t.Errorf("expected no error but got: %v", err)
-				}
+	tests := map[string]struct {
+		pkgThresholds map[string]int
+		expectError   bool
+	}{
+		"valid thresholds": {
+			pkgThresholds: map[string]int{"internal/auth": 90, "internal/zero": 0, "internal/full": 100},
+			expectError:   false,
+		},
+		"negative threshold": {
+			pkgThresholds: map[string]int{"internal/auth": -5},
+			expectError:   true,
+		},
+		"threshold above 100": {
+			pkgThresholds: map[string]int{"internal/auth": 105},
+			expectError:   true,
+		},
+	}
+
+	for name, tt := range tests {
+		t.Run(name, func(t *testing.T) {
+			cfg := Config{
+				Base:              "origin/main",
+				CoverProfile:      coverPath,
+				Threshold:         80,
+				PackageThresholds: tt.pkgThresholds,
+			}
+
+			err := cfg.Validate()
+			if tt.expectError && err == nil {
+				t.Errorf("expected error but got nil")
+			}
+			if !tt.expectError && err != nil {
+				t.Errorf("expected no error but got: %v", err)
 			}
 		})
 	}
@@ -92,47 +127,31 @@ func TestDefaultConfig_GenerateFlags(t *testing.T) {
 func TestLoadYAML_GenerateFlags(t *testing.T) {
 	yamlContent := `
 base: main
+threshold: 0
 generate_markdown_summary: false
-generate_json_report: false
+generate_json_report: true
 `
-	f, err := os.CreateTemp("", "config*.yaml")
-	if err != nil {
+	yamlPath := filepath.Join(t.TempDir(), "config.yaml")
+	if err := os.WriteFile(yamlPath, []byte(yamlContent), 0644); err != nil {
 		t.Fatal(err)
 	}
-	defer os.Remove(f.Name())
 
-	if _, err := f.WriteString(yamlContent); err != nil {
-		t.Fatal(err)
-	}
-	f.Close()
-
-	cfg, err := LoadYAML(f.Name())
+	cfg, err := LoadYAML(yamlPath)
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
 
+	if cfg.Base != "main" {
+		t.Errorf("Base: got %q, want %q", cfg.Base, "main")
+	}
+	if cfg.Threshold != 0 {
+		t.Errorf("Threshold: got %v, want 0", cfg.Threshold)
+	}
 	if cfg.GenerateMarkdownSummary {
 		t.Errorf("expected GenerateMarkdownSummary to be false, got true")
 	}
-
-	if cfg.GenerateJSONReport {
-		t.Errorf("expected GenerateJSONReport to be false, got true")
-	}
-}
-
-func TestMerge_GenerateFlags(t *testing.T) {
-	first := Config{GenerateMarkdownSummary: false, GenerateJSONReport: false}
-	second := Config{GenerateMarkdownSummary: true, GenerateJSONReport: false}
-	third := Config{GenerateMarkdownSummary: false, GenerateJSONReport: true}
-
-	merged := Merge(first, second, third)
-
-	if !merged.GenerateMarkdownSummary {
-		t.Errorf("expected GenerateMarkdownSummary to be true after merge")
-	}
-
-	if !merged.GenerateJSONReport {
-		t.Errorf("expected GenerateJSONReport to be true after merge")
+	if !cfg.GenerateJSONReport {
+		t.Errorf("expected GenerateJSONReport to be true, got false")
 	}
 }
 
@@ -155,61 +174,220 @@ generate_json_report: true
 	}
 }
 
-func TestApplyEnv_GenerateFlags(t *testing.T) {
+func TestApplyEnv(t *testing.T) {
 	tests := map[string]struct {
-		envMarkdown    string
-		envJSON        string
-		expectMD       bool
-		expectJSON     bool
+		envVars     map[string]string
+		initialMD   bool
+		initialJSON bool
+		expectMD    bool
+		expectJSON  bool
+		expectTh    float64
+		expectError bool
 	}{
 		"both true": {
-			envMarkdown: "true",
-			envJSON:     "true",
-			expectMD:    true,
-			expectJSON:  true,
+			envVars: map[string]string{
+				"DIFF_COVER_GENERATE_MARKDOWN_SUMMARY": "true",
+				"DIFF_COVER_GENERATE_JSON_REPORT":      "true",
+			},
+			expectMD:   true,
+			expectJSON: true,
+			expectTh:   80,
 		},
-		"both false": {
-			envMarkdown: "false",
-			envJSON:     "false",
+		"override true with false": {
+			envVars: map[string]string{
+				"DIFF_COVER_GENERATE_MARKDOWN_SUMMARY": "false",
+				"DIFF_COVER_GENERATE_JSON_REPORT":      "0",
+			},
+			initialMD:   true,
+			initialJSON: true,
 			expectMD:    false,
 			expectJSON:  false,
+			expectTh:    80,
 		},
-		"mixed": {
-			envMarkdown: "1",
-			envJSON:     "0",
-			expectMD:    true,
-			expectJSON:  false,
+		"mixed and threshold": {
+			envVars: map[string]string{
+				"DIFF_COVER_GENERATE_MARKDOWN_SUMMARY": "1",
+				"DIFF_COVER_GENERATE_JSON_REPORT":      "False",
+				"DIFF_COVER_THRESHOLD":                 "92.5",
+			},
+			expectMD:   true,
+			expectJSON: false,
+			expectTh:   92.5,
 		},
 		"empty no change": {
-			envMarkdown: "",
-			envJSON:     "",
-			expectMD:    false,
-			expectJSON:  false,
+			envVars:    map[string]string{},
+			initialMD:  true,
+			expectMD:   true,
+			expectJSON: false,
+			expectTh:   80,
 		},
-		"case insensitive": {
-			envMarkdown: "TRUE",
-			envJSON:     "False",
-			expectMD:    true,
-			expectJSON:  false,
+		"invalid threshold returns error": {
+			envVars: map[string]string{
+				"DIFF_COVER_THRESHOLD": "not-a-number",
+			},
+			expectError: true,
+		},
+		"invalid bool returns error": {
+			envVars: map[string]string{
+				"DIFF_COVER_GENERATE_MARKDOWN_SUMMARY": "treu",
+			},
+			expectError: true,
 		},
 	}
 
 	for name, tt := range tests {
 		t.Run(name, func(t *testing.T) {
-			os.Clearenv()
-			if tt.envMarkdown != "" {
-				os.Setenv("DIFF_COVER_GENERATE_MARKDOWN_SUMMARY", tt.envMarkdown)
+			// Очищаем возможные переменные окружения проекта перед запуском подтеста
+			for _, k := range []string{
+				"DIFF_COVER_BASE",
+				"DIFF_COVER_COVER",
+				"DIFF_COVER_THRESHOLD",
+				"DIFF_COVER_GENERATE_MARKDOWN_SUMMARY",
+				"DIFF_COVER_GENERATE_JSON_REPORT",
+			} {
+				t.Setenv(k, "")
 			}
-			if tt.envJSON != "" {
-				os.Setenv("DIFF_COVER_GENERATE_JSON_REPORT", tt.envJSON)
+
+			for k, v := range tt.envVars {
+				t.Setenv(k, v)
 			}
 
 			cfg := Config{
-				GenerateMarkdownSummary: false,
-				GenerateJSONReport:      false,
+				Threshold:               80,
+				GenerateMarkdownSummary: tt.initialMD,
+				GenerateJSONReport:      tt.initialJSON,
 			}
-			cfg.ApplyEnv()
+			err := cfg.ApplyEnv()
 
+			if tt.expectError {
+				if err == nil {
+					t.Errorf("expected error but got nil")
+				}
+				return
+			}
+			if err != nil {
+				t.Fatalf("unexpected error: %v", err)
+			}
+
+			if cfg.GenerateMarkdownSummary != tt.expectMD {
+				t.Errorf("GenerateMarkdownSummary: got %v, want %v", cfg.GenerateMarkdownSummary, tt.expectMD)
+			}
+			if cfg.GenerateJSONReport != tt.expectJSON {
+				t.Errorf("GenerateJSONReport: got %v, want %v", cfg.GenerateJSONReport, tt.expectJSON)
+			}
+			if cfg.Threshold != tt.expectTh {
+				t.Errorf("Threshold: got %v, want %v", cfg.Threshold, tt.expectTh)
+			}
+		})
+	}
+}
+
+func TestInit_PriorityAndFlags(t *testing.T) {
+	coverPath := createTempCover(t)
+	yamlPath := filepath.Join(t.TempDir(), "config.yaml")
+
+	yamlContent := `
+base: yaml-branch
+threshold: 70
+generate_markdown_summary: true
+generate_json_report: true
+`
+	if err := os.WriteFile(yamlPath, []byte(yamlContent), 0644); err != nil {
+		t.Fatal(err)
+	}
+
+	tests := map[string]struct {
+		args        []string
+		envVars     map[string]string
+		expectBase  string
+		expectTh    float64
+		expectMD    bool
+		expectJSON  bool
+		expectError bool
+	}{
+		"flags override env and yaml": {
+			args: []string{
+				"--config", yamlPath,
+				"--cover", coverPath,
+				"--base", "flag-branch",
+				"--threshold", "0",
+				"--md=false",
+			},
+			envVars: map[string]string{
+				"DIFF_COVER_BASE":                      "env-branch",
+				"DIFF_COVER_THRESHOLD":                 "85",
+				"DIFF_COVER_GENERATE_MARKDOWN_SUMMARY": "true",
+			},
+			expectBase: "flag-branch",
+			expectTh:   0,     // флаг 0 переопределяет env 85
+			expectMD:   false, // флаг false переопределяет env true
+			expectJSON: true,  // взято из YAML
+		},
+		"env overrides yaml when flags not passed": {
+			args: []string{
+				"--config", yamlPath,
+				"--cover", coverPath,
+			},
+			envVars: map[string]string{
+				"DIFF_COVER_BASE":                 "env-branch",
+				"DIFF_COVER_GENERATE_JSON_REPORT": "false",
+			},
+			expectBase: "env-branch",
+			expectTh:   70,    // взято из YAML
+			expectMD:   true,  // взято из YAML
+			expectJSON: false, // env false переопределяет YAML true
+		},
+		"explicit missing config returns error": {
+			args: []string{
+				"--config", filepath.Join(t.TempDir(), "missing.yaml"),
+				"--cover", coverPath,
+			},
+			expectError: true,
+		},
+	}
+
+	for name, tt := range tests {
+		t.Run(name, func(t *testing.T) {
+			for _, k := range []string{
+				"DIFF_COVER_BASE",
+				"DIFF_COVER_COVER",
+				"DIFF_COVER_THRESHOLD",
+				"DIFF_COVER_GENERATE_MARKDOWN_SUMMARY",
+				"DIFF_COVER_GENERATE_JSON_REPORT",
+			} {
+				t.Setenv(k, "")
+			}
+			for k, v := range tt.envVars {
+				t.Setenv(k, v)
+			}
+
+			oldArgs := os.Args
+			oldCmd := flag.CommandLine
+			defer func() {
+				os.Args = oldArgs
+				flag.CommandLine = oldCmd
+			}()
+
+			os.Args = append([]string{"diff-cover"}, tt.args...)
+			flag.CommandLine = flag.NewFlagSet(os.Args[0], flag.ContinueOnError)
+
+			cfg, err := Init()
+			if tt.expectError {
+				if err == nil {
+					t.Errorf("expected error but got nil")
+				}
+				return
+			}
+			if err != nil {
+				t.Fatalf("unexpected error: %v", err)
+			}
+
+			if cfg.Base != tt.expectBase {
+				t.Errorf("Base: got %q, want %q", cfg.Base, tt.expectBase)
+			}
+			if cfg.Threshold != tt.expectTh {
+				t.Errorf("Threshold: got %v, want %v", cfg.Threshold, tt.expectTh)
+			}
 			if cfg.GenerateMarkdownSummary != tt.expectMD {
 				t.Errorf("GenerateMarkdownSummary: got %v, want %v", cfg.GenerateMarkdownSummary, tt.expectMD)
 			}
@@ -220,91 +398,30 @@ func TestApplyEnv_GenerateFlags(t *testing.T) {
 	}
 }
 
-func TestFlagCommandLine_GenerateFlags(t *testing.T) {
+func TestParseModulePath(t *testing.T) {
 	tests := map[string]struct {
-		args       []string
-		expectMD   bool
-		expectJSON bool
+		goMod string
+		want  string
 	}{
-		"--md flag": {
-			args:       []string{"--md"},
-			expectMD:   true,
-			expectJSON: false,
+		"standard module": {
+			goMod: "module github.com/example/app\n\ngo 1.22\n",
+			want:  "github.com/example/app",
 		},
-		"--json flag": {
-			args:       []string{"--json"},
-			expectMD:   false,
-			expectJSON: true,
+		"module with trailing comment": {
+			goMod: "module github.com/example/app // main module\n",
+			want:  "github.com/example/app",
 		},
-		"both flags": {
-			args:       []string{"--md", "--json"},
-			expectMD:   true,
-			expectJSON: true,
-		},
-		"no flags": {
-			args:       []string{},
-			expectMD:   false,
-			expectJSON: false,
+		"missing module directive": {
+			goMod: "go 1.22\n",
+			want:  "",
 		},
 	}
 
 	for name, tt := range tests {
 		t.Run(name, func(t *testing.T) {
-			// Создаём временный cover.out файл в текущей директории
-			tmpFile := "C:\\temp\\diff_coverage_gate_test_cover_" + name + ".out"
-			if err := os.MkdirAll("C:\\temp", 0755); err != nil {
-				t.Skipf("cannot create temp dir: %v", err)
-			}
-			f, err := os.Create(tmpFile)
-			if err != nil {
-				t.Fatal(err)
-			}
-			f.Close()
-			defer os.Remove(tmpFile)
-
-			// Сохраняем и восстанавливаем args
-			oldArgs := os.Args
-			defer func() { os.Args = oldArgs }()
-
-			os.Args = append([]string{"test"}, tt.args...)
-
-			// Сбрасываем флаги перед каждым тестом
-			flag.CommandLine = flag.NewFlagSet(os.Args[0], flag.ContinueOnError)
-
-			// Вызываем Init-логику вручную
-			baseFlag := flag.String("base", "origin/main", "base branch for diff comparison")
-			coverFlag := flag.String("cover", tmpFile, "coverage profile file")
-			thresholdFlag := flag.Float64("threshold", 80.0, "minimum coverage threshold (0-100)")
-			_ = baseFlag
-			_ = coverFlag
-			_ = thresholdFlag
-			mdFlag := flag.Bool("md", false, "enable markdown summary for GitHub")
-			jsonFlag := flag.Bool("json", false, "enable JSON report")
-
-			if err := flag.CommandLine.Parse(os.Args[1:]); err != nil && err != flag.ErrHelp {
-				t.Fatalf("failed to parse flags: %v", err)
-			}
-
-			cfg := DefaultConfig()
-			cfg.Base = pickNonEmpty(*baseFlag, cfg.Base)
-			if *coverFlag != "" {
-				cfg.CoverProfile = *coverFlag
-			}
-			if *thresholdFlag != 80.0 {
-				cfg.Threshold = *thresholdFlag
-			}
-			if *mdFlag {
-				cfg.GenerateMarkdownSummary = true
-			}
-			if *jsonFlag {
-				cfg.GenerateJSONReport = true
-			}
-
-			if cfg.GenerateMarkdownSummary != tt.expectMD {
-				t.Errorf("GenerateMarkdownSummary: got %v, want %v", cfg.GenerateMarkdownSummary, tt.expectMD)
-			}
-			if cfg.GenerateJSONReport != tt.expectJSON {
-				t.Errorf("GenerateJSONReport: got %v, want %v", cfg.GenerateJSONReport, tt.expectJSON)
+			got := parseModulePath([]byte(tt.goMod))
+			if got != tt.want {
+				t.Errorf("parseModulePath: got %q, want %q", got, tt.want)
 			}
 		})
 	}

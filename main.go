@@ -28,7 +28,12 @@ func main() {
 	}
 
 	diffParser := diff.DiffParser{}
-	resDiff, err := diffParser.Parse(diffParser.GetDiff(), config.ExcludePackages, config.ExcludeFiles)
+	diff, err := diffParser.GetDiff(config.Base)
+	if err != nil {
+		os.Exit(1)
+	}
+
+	resDiff, err := diffParser.Parse(diff, config.ExcludePackages, config.ExcludeFiles)
 	if err != nil {
 		os.Exit(1)
 	}
