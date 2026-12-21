@@ -185,3 +185,74 @@ func TestCheckByPercent(t *testing.T) {
 		})
 	}
 }
+
+func TestIsPassedByPackage(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name string
+		pack map[string]bool
+		want bool
+	}{
+		{
+			name: "all packages passed",
+			pack: map[string]bool{
+				"internal/domain":   true,
+				"internal/handlers": true,
+			},
+			want: true,
+		},
+		{
+			name: "one package failed",
+			pack: map[string]bool{
+				"internal/domain":   true,
+				"internal/handlers": false,
+			},
+			want: false,
+		},
+		{
+			name: "all packages failed",
+			pack: map[string]bool{
+				"internal/domain":   false,
+				"internal/handlers": false,
+			},
+			want: false,
+		},
+		{
+			name: "single package passed",
+			pack: map[string]bool{
+				"internal/domain": true,
+			},
+			want: true,
+		},
+		{
+			name: "single package failed",
+			pack: map[string]bool{
+				"internal/domain": false,
+			},
+			want: false,
+		},
+		{
+			name: "empty map — all passed",
+			pack: map[string]bool{},
+			want: true,
+		},
+		{
+			name: "nil map — all passed",
+			pack: nil,
+			want: true,
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			got := IsPassedByPackage(tt.pack)
+
+			if got != tt.want {
+				t.Errorf("IsPassedByPackage() = %v, want %v", got, tt.want)
+			}
+		})
+	}
+}
