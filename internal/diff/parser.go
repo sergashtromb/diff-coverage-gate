@@ -79,12 +79,3 @@ func isComm(line string) bool {
 	n_line := strings.TrimSpace(line)
 	return strings.HasPrefix(n_line, "//")
 }
-
-func hasInArray(main string, arr []string) bool {
-	for _, val := range arr {
-		if strings.Contains(main, val) {
-			return true
-		}
-	}
-	return false
-}
