@@ -8,7 +8,8 @@ func CheckByPercent(globalState result.GlobalStatus, globalPercent int, packPerc
 		GStatus: globalState,
 		Passed:  globalState.GStatus.CoverPercent >= globalPercent,
 		PackagesPassed: func() map[string]bool {
-			res := map[string]bool{}
+
+			res := make(map[string]bool)
 
 			for key, data := range globalState.ByPackage {
 
