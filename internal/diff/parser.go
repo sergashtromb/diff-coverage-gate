@@ -25,6 +25,7 @@ func (p *DiffParser) GetDiff() string {
 func (p *DiffParser) Parse(diff string, exPack, exFiles []string) (res.Lines, error) {
 
 	if strings.TrimSpace(diff) == "" {
+		log.Println("fail parse diff, diff is empty")
 		return res.Lines{}, res.ErrInvalidArgs
 	}
 
