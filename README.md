@@ -44,4 +44,4 @@ If you find a bug or have a suggestion, please [open an issue](https://github.co
 
 ## License
 
-MIT
+[GNU AGPL v3](./LICENSE)
