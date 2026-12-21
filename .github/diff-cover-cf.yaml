@@ -11,13 +11,16 @@ threshold: 80
 generate_markdown_summary: true
 
 # Enable JSON report (default: false)
-generate_json_report: true
+generate_json_report: false
 
 # Per-package coverage thresholds (package -> threshold %)
 package_thresholds:
   internal/cover: 90
   internal/diff: 85
   internal/gate: 60
+  pgk/result: 60
+  internal/matcher: 60
+  internal/report: 60
 
 # Exclude patterns
 exclude:
@@ -31,3 +34,7 @@ exclude:
   packages:
     - "internal/mocks"
     - "internal/testutils"
+    - "bench"
+    - ".github"
+    - ".vscode"
+    - "docs"

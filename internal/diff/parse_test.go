@@ -2,8 +2,17 @@ package diff
 
 import (
 	"diff-coverage-gate/pkg/result"
+	"regexp"
 	"testing"
 )
+
+func buildRegexMap(patterns []string) map[string]*regexp.Regexp {
+	regs := make(map[string]*regexp.Regexp)
+	for _, p := range patterns {
+		regs[p] = regexp.MustCompile(result.ConvertPattern(p))
+	}
+	return regs
+}
 
 func TestParseGitDiff(t *testing.T) {
 	p := DiffParser{}
@@ -424,7 +433,8 @@ index f5218c5..668ca62 100644
 
 	for name, tc := range tests {
 		t.Run(name, func(t *testing.T) {
-			res, err := p.Parse(tc.diff, tc.excludePackages, tc.excludeFiles)
+			regs := buildRegexMap(tc.excludeFiles)
+			res, err := p.Parse(tc.diff, tc.excludePackages, tc.excludeFiles, regs)
 			if tc.isError {
 				if err != tc.retError {
 					t.Errorf("fail test want error %v have %v", tc.retError, err)

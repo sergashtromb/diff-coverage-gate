@@ -1,0 +1,46 @@
+﻿goos: windows
+goarch: amd64
+pkg: diff-coverage-gate/bench
+cpu: 12th Gen Intel(R) Core(TM) i3-12100F
+BenchmarkParserDiffGit-8        	   10000	    156212 ns/op	  138142 B/op	    1464 allocs/op
+BenchmarkParserDiffGit-8        	   10000	    126149 ns/op	  138078 B/op	    1464 allocs/op
+BenchmarkParserDiffGit-8        	   10000	    128363 ns/op	  138170 B/op	    1464 allocs/op
+BenchmarkParserDiffGit-8        	   11811	    122868 ns/op	  138216 B/op	    1464 allocs/op
+BenchmarkParserDiffGit-8        	   10000	    124086 ns/op	  138179 B/op	    1464 allocs/op
+BenchmarkParserDiffGit-8        	   10000	    120335 ns/op	  138160 B/op	    1464 allocs/op
+BenchmarkParserDiffGit-8        	   10000	    125119 ns/op	  138108 B/op	    1464 allocs/op
+BenchmarkParserDiffGit-8        	    9924	    122112 ns/op	  138171 B/op	    1464 allocs/op
+BenchmarkParserDiffGit-8        	   10000	    122175 ns/op	  138094 B/op	    1464 allocs/op
+BenchmarkParserDiffGit-8        	   10000	    123280 ns/op	  138145 B/op	    1464 allocs/op
+BenchmarkParserCover-8          	   14551	     86164 ns/op	   67553 B/op	     798 allocs/op
+BenchmarkParserCover-8          	   14367	     79211 ns/op	   67533 B/op	     798 allocs/op
+BenchmarkParserCover-8          	   14475	     90946 ns/op	   67569 B/op	     798 allocs/op
+BenchmarkParserCover-8          	   14667	     86582 ns/op	   67550 B/op	     798 allocs/op
+BenchmarkParserCover-8          	   14593	     91021 ns/op	   67476 B/op	     798 allocs/op
+BenchmarkParserCover-8          	   14973	     87184 ns/op	   67550 B/op	     798 allocs/op
+BenchmarkParserCover-8          	   14557	     94182 ns/op	   67486 B/op	     798 allocs/op
+BenchmarkParserCover-8          	   13836	     89021 ns/op	   67502 B/op	     798 allocs/op
+BenchmarkParserCover-8          	   14212	     83005 ns/op	   67542 B/op	     798 allocs/op
+BenchmarkParserCover-8          	   13364	     81077 ns/op	   67521 B/op	     798 allocs/op
+BenchmarkParserFullPipeline-8   	    7306	    187545 ns/op	  205672 B/op	    2262 allocs/op
+BenchmarkParserFullPipeline-8   	    5793	    194959 ns/op	  205780 B/op	    2262 allocs/op
+BenchmarkParserFullPipeline-8   	    7068	    184364 ns/op	  205725 B/op	    2262 allocs/op
+BenchmarkParserFullPipeline-8   	    6925	    192332 ns/op	  205690 B/op	    2262 allocs/op
+BenchmarkParserFullPipeline-8   	    6715	    195741 ns/op	  205819 B/op	    2262 allocs/op
+BenchmarkParserFullPipeline-8   	    5174	    201203 ns/op	  205723 B/op	    2262 allocs/op
+BenchmarkParserFullPipeline-8   	    7153	    185145 ns/op	  205828 B/op	    2262 allocs/op
+BenchmarkParserFullPipeline-8   	    6801	    178169 ns/op	  205914 B/op	    2262 allocs/op
+BenchmarkParserFullPipeline-8   	    6000	    204369 ns/op	  205647 B/op	    2262 allocs/op
+BenchmarkParserFullPipeline-8   	    6649	    186359 ns/op	  205855 B/op	    2262 allocs/op
+BenchmarkParserParallel-8       	    7834	    140520 ns/op	  209697 B/op	    2270 allocs/op
+BenchmarkParserParallel-8       	   10000	    135939 ns/op	  210317 B/op	    2270 allocs/op
+BenchmarkParserParallel-8       	    8983	    147885 ns/op	  210224 B/op	    2270 allocs/op
+BenchmarkParserParallel-8       	    9924	    139307 ns/op	  210329 B/op	    2270 allocs/op
+BenchmarkParserParallel-8       	    9410	    172492 ns/op	  210415 B/op	    2270 allocs/op
+BenchmarkParserParallel-8       	    9303	    143485 ns/op	  210348 B/op	    2270 allocs/op
+BenchmarkParserParallel-8       	    7748	    145428 ns/op	  210424 B/op	    2270 allocs/op
+BenchmarkParserParallel-8       	    8974	    141196 ns/op	  210539 B/op	    2270 allocs/op
+BenchmarkParserParallel-8       	    9429	    138414 ns/op	  210177 B/op	    2270 allocs/op
+BenchmarkParserParallel-8       	    9728	    146499 ns/op	  210358 B/op	    2270 allocs/op
+PASS
+ok  	diff-coverage-gate/bench	62.075s

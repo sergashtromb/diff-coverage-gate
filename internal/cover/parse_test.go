@@ -1,11 +1,21 @@
 package cover
 
 import (
-	"diff-coverage-gate/pkg/result"
 	"os"
 	"path/filepath"
+	"regexp"
 	"testing"
+
+	"diff-coverage-gate/pkg/result"
 )
+
+func buildRegexMap(patterns []string) map[string]*regexp.Regexp {
+	regs := make(map[string]*regexp.Regexp)
+	for _, p := range patterns {
+		regs[p] = regexp.MustCompile(result.ConvertPattern(p))
+	}
+	return regs
+}
 
 func equalLines(a, b result.Lines) bool {
 	var aEntries, bEntries []struct {
@@ -447,7 +457,8 @@ github.com/example/app/internal/service/user.go:14.16,16.3 1 0
 				filePath = makeCoverFile(t, tt.coverData)
 			}
 
-			got, err := parser.Parse(filePath, tt.moduleName, tt.excludePkgs, tt.excludeFiles)
+			regs := buildRegexMap(tt.excludeFiles)
+			got, err := parser.Parse(filePath, tt.moduleName, tt.excludePkgs, tt.excludeFiles, regs)
 			if (err != nil) != tt.wantErr {
 				t.Fatalf("Parse() error = %v, wantErr %v", err, tt.wantErr)
 			}
