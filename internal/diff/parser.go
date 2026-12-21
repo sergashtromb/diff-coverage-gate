@@ -49,7 +49,7 @@ func (p *DiffParser) Parse(diff string, exPack, exFiles []string, regs map[strin
 	lines := res.NewLines()
 	for _, elem := range result.Files {
 
-		if elem.NewName == "" || res.HasInArray(elem.NewName, exPack) {
+		if elem.NewName == "" || !strings.HasSuffix(elem.NewName, ".go") || res.HasInArray(elem.NewName, exPack) {
 			continue
 		}
 

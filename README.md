@@ -34,7 +34,7 @@ go build -o diff-coverage-gate .
 
 ## Requirements
 
-- Go 1.21+
+- Go 1.27+
 - Git (for diff extraction)
 - A generated `cover.out` file (via `go test -coverprofile=cover.out`)
 
