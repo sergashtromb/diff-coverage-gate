@@ -9,6 +9,10 @@ github.com/mattn/go-runewidth v0.0.9/go.mod h1:H031xJmbD/WCDINGzjvQ9THkh0rPKHF+m
 github.com/olekukonko/tablewriter v0.0.5 h1:P2Ga83D34wi1o9J6Wh1mRuqd4mF/x/lgBS7N7AbDhec=
 github.com/olekukonko/tablewriter v0.0.5/go.mod h1:hPp6KlRPjbx+hW8ykQs1w3UBbZlj6HuIJcUGPhkA7kY=
 github.com/pmezard/go-difflib v1.0.0/go.mod h1:iKH77koFhYxTK1pcRnkKkqfTogsbg7gZNVY4sRDYZ/4=
+github.com/sergashtromb/diffparser-optimazed v0.0.0-20261222050731-b2f1e4f535ad h1:34PFO6xv6P+VGy+XOrVGJDn87kjBybxW2kIKCbLyQ0w=
+github.com/sergashtromb/diffparser-optimazed v0.0.0-20261222050731-b2f1e4f535ad/go.mod h1:rx6OD1Qqydw9lSRHnfiNGz21T5eB7sZmqkCg0UnGPog=
+github.com/sergashtromb/diffparser-optimazed v0.0.0-20261222081245-9b1ecc139b6c h1:mc1+Jb0EUP0FXWpPnA1rm3KeJc8/D0U2a1p5W4MRhv8=
+github.com/sergashtromb/diffparser-optimazed v0.0.0-20261222081245-9b1ecc139b6c/go.mod h1:VvN5heNKP4ivColjGqoukUBBc2wgFf2pMiss8znspxo=
 github.com/stretchr/objx v0.1.0/go.mod h1:HFkY916IF+rwdDfMAkV7OtwuqBVzrE8GR6GFx+wExME=
 github.com/stretchr/testify v1.4.0/go.mod h1:j7eGeouHqKxXV5pUuKE4zz7dFj8WfuZ+81PSLYec5m4=
 github.com/waigani/diffparser v0.0.0-20190828052634-7391f219313d h1:xQcF7b7cZLWZG/+7A4G7un1qmEDYHIvId9qxRS1mZMs=

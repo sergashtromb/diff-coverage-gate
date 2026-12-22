@@ -3,10 +3,10 @@ package cover
 
 import (
 	"diff-coverage-gate/pkg/result"
+	"errors"
 	"log"
 	"os"
 	"regexp"
-	"strings"
 
 	"golang.org/x/tools/cover"
 )
@@ -15,20 +15,20 @@ type CoverParser struct{}
 
 func (cp *CoverParser) Parse(fileName string, modulName string, exPack, exFiles []string, reg map[string]*regexp.Regexp) (result.Lines, error) {
 
-	info, err := os.Stat(fileName)
-	if err != nil {
-		log.Printf("fail parse cover, file name %v, err:%v", fileName, err)
-		return result.Lines{}, err
-	}
-	if info.Size() == 0 {
-		log.Printf("fail parse cover file empty, file name %v", fileName)
-		return result.Lines{}, result.ErrNoData
-	}
-
 	profiles, err := cover.ParseProfiles(fileName)
 	if err != nil {
+		if errors.Is(err, os.ErrNotExist) {
+			log.Printf("fail parse cover, file not exist %v", fileName)
+			return result.Lines{}, err
+		}
+
 		log.Printf("fail parse cover, file name %v, err:%v", fileName, err)
 		return result.Lines{}, err
+	}
+
+	if len(profiles) == 0 {
+		log.Printf("fail parse cover, file is empty %v", fileName)
+		return result.Lines{}, errors.New("file is empty")
 	}
 
 	lines := result.NewLines()
@@ -68,7 +68,13 @@ func (cp *CoverParser) Parse(fileName string, modulName string, exPack, exFiles 
 	return lines, nil
 }
 
+// нет алокации
+// suff := modulName + "/" вызывает алокацию в куче
+// здесь же просто работаем со слайсом и с адресом сущ строки
 func getNormalizedName(name, modulName string) string {
-	suff := modulName + "/"
-	return strings.TrimPrefix(name, suff)
+	n := len(modulName)
+	if len(name) > n && name[n] == '/' && name[:n] == modulName {
+		return name[n+1:]
+	}
+	return name
 }

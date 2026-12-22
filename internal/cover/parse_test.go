@@ -70,14 +70,14 @@ func TestCoverParser_Parse(t *testing.T) {
 	}
 
 	tests := []struct {
-		name          string
-		coverData     string
-		nonExist      bool
-		moduleName    string
-		excludePkgs   []string
-		excludeFiles  []string
-		want          result.Lines
-		wantErr       bool
+		name         string
+		coverData    string
+		nonExist     bool
+		moduleName   string
+		excludePkgs  []string
+		excludeFiles []string
+		want         result.Lines
+		wantErr      bool
 	}{
 		{
 			name: "single file with covered and uncovered blocks",
@@ -216,7 +216,7 @@ file.go:15.1,16.2 1 0
 			name: "header only",
 			coverData: `mode: set
 `,
-			want: result.Lines{},
+			wantErr: true,
 		},
 		{
 			name:      "completely empty file",
@@ -359,9 +359,9 @@ github.com/example/app/internal/mocks/user_service.go:15.1,16.2 1 0
 github.com/example/app/pkg/validator/email.go:8.32,12.2 3 1
 github.com/example/app/pkg/validator/email.go:14.1,15.3 1 0
 `,
-			moduleName:   "github.com/example/app",
-			excludePkgs:  []string{"pkg/validator"},
-			want:         result.Lines{},
+			moduleName:  "github.com/example/app",
+			excludePkgs: []string{"pkg/validator"},
+			want:        result.Lines{},
 		},
 		{
 			name: "file excluded by glob pattern",
