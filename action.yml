@@ -1,6 +1,5 @@
 name: 'Diff Coverage Gate'
 description: 'Checks test coverage for changed lines in Git diff'
-
 inputs:
   version:
     description: 'Version of diff-coverage-gate to use (e.g. v0.1.0 or latest)'
