@@ -1,6 +1,5 @@
 name: 'Diff Coverage Gate'
 description: 'Checks test coverage for changed lines in Git diff'
-
 inputs:
   version:
     description: 'Version of diff-coverage-gate to use (e.g. v0.1.0 or latest)'
@@ -24,11 +23,12 @@ runs:
 
         ASSET="diff-coverage-gate_${OS}_${ARCH}.tar.gz"
         REPO="sergashtromb/diff-coverage-gate"
+        BASE_URL="https://github.com"
 
         if [ "${{ inputs.version }}" = "latest" ]; then
-          URL="https://github.com{REPO}/releases/latest/download/${ASSET}"
+          URL="$BASE_URL/latest/download/$ASSET"
         else
-          URL="https://github.com{REPO}/releases/download/${{ inputs.version }}/${ASSET}"
+          URL="$BASE_URL/download/${{ inputs.version }}/$ASSET"
         fi
 
         echo "Downloading from $URL"
