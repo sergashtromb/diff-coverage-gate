@@ -30,7 +30,7 @@ jobs:
         run: go test ./... -coverprofile=cover.out -covermode=atomic || true
 
       - name: Run Diff Coverage Gate
-        uses: sergashtromb/diff-coverage-gate@v1.2 # Укажите актуальную версию (тег) релиза
+        uses: sergashtromb/diff-coverage-gate@v2.0 # Укажите актуальную версию (тег) релиза
         with:
           args: --config .github/diff-cover-cf.yaml --md --json
   
