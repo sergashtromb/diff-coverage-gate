@@ -752,6 +752,14 @@ func TestHasInRegex(t *testing.T) {
 			wantErr: false,
 		},
 		{
+			name:    "nil array and nil regex",
+			main:    "pkg/main.go",
+			arr:     nil,
+			regex:   nil,
+			want:    false,
+			wantErr: false,
+		},
+		{
 			name:    "empty regex map",
 			main:    "pkg/main.go",
 			arr:     []string{"pkg/main.go"},
@@ -815,12 +823,12 @@ func TestHasInRegex(t *testing.T) {
 			want:    false,
 			wantErr: false,
 		},
-		// Basename fallback for ** patterns when regex is not present
+		// Basename fallback for ** patterns
 		{
 			name:    "double star basename fallback matches",
 			main:    "some/deep/path/main.go",
 			arr:     []string{"**/main.go"},
-			regex:   map[string]*regexp.Regexp{},
+			regex:   map[string]*regexp.Regexp{"main.go": regexp.MustCompile(`^main\.go$`)},
 			want:    true,
 			wantErr: false,
 		},
@@ -828,7 +836,7 @@ func TestHasInRegex(t *testing.T) {
 			name:    "double star basename fallback no match",
 			main:    "some/deep/path/util.go",
 			arr:     []string{"**/main.go"},
-			regex:   map[string]*regexp.Regexp{},
+			regex:   map[string]*regexp.Regexp{"main.go": regexp.MustCompile(`^main\.go$`)},
 			want:    false,
 			wantErr: false,
 		},

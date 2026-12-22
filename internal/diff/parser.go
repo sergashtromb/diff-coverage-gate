@@ -8,7 +8,7 @@ import (
 	"regexp"
 	"strings"
 
-	"github.com/waigani/diffparser"
+	"github.com/sergashtromb/diffparser-optimazed"
 )
 
 type DiffParser struct{}
@@ -40,7 +40,7 @@ func (p *DiffParser) Parse(diff string, exPack, exFiles []string, regs map[strin
 		return res.Lines{}, res.ErrInvalidArgs
 	}
 
-	result, err := diffparser.Parse(diff)
+	result, err := diffparser.ParseOnlyNew(diff)
 	if err != nil {
 		log.Printf("fail parse diff, err:%v", err)
 		return res.Lines{}, err

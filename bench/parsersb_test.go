@@ -22,6 +22,11 @@ func buildBenchRegexMap(patterns []string) map[string]*regexp.Regexp {
 	regs := make(map[string]*regexp.Regexp)
 	for _, p := range patterns {
 		regs[p] = regexp.MustCompile(result.ConvertPattern(p))
+		regs[p] = regexp.MustCompile(result.ConvertPattern(p))
+		if strings.Contains(p, "**") {
+			basenamePattern := strings.TrimPrefix(p, "**/")
+			regs[basenamePattern] = regexp.MustCompile(result.ConvertPattern(basenamePattern))
+		}
 	}
 	return regs
 }
@@ -88,7 +93,7 @@ index aaa1111~bbb2222 100644
 	parser := &diff.DiffParser{}
 	regs := buildBenchRegexMap(excludedFiles)
 	b.ResetTimer()
-	//startProfile(b)
+	startProfile(b)
 	for i := 0; i < b.N; i++ {
 		lines, err := parser.Parse(diffStr, excludedPacks, excludedFiles, regs)
 		if err != nil {
@@ -143,7 +148,7 @@ diff-coverage-gate/internal/handler/user_handler.go:14.35,16.20 1 1
 	regs := buildBenchRegexMap(excludedFiles)
 
 	b.ResetTimer()
-	//startProfile(b)
+	startProfile(b)
 	for i := 0; i < b.N; i++ {
 		lines, err := parser.Parse(tmpPath, modulName, excludedPacks, excludedFiles, regs)
 		if err != nil {
@@ -246,7 +251,7 @@ diff-coverage-gate/internal/handler/user_handler.go:14.35,16.20 1 1
 	regs := buildBenchRegexMap(excludedFiles)
 
 	b.ResetTimer()
-	//startProfile(b)
+	startProfile(b)
 	for i := 0; i < b.N; i++ {
 		diffLines, err := diffParser.Parse(diffStr, excludedPacks, excludedFiles, regs)
 		if err != nil {
@@ -357,7 +362,7 @@ diff-coverage-gate/internal/handler/user_handler.go:14.35,16.20 1 1
 	regs := buildBenchRegexMap(excludedFiles)
 
 	b.ResetTimer()
-	//startProfile(b)
+	startProfile(b)
 	for i := 0; i < b.N; i++ {
 		var wg sync.WaitGroup
 		wg.Add(2)

@@ -91,13 +91,19 @@ func HasInRegex(main string, arrGlobs []string, regex map[string]*regexp.Regexp)
 		if strings.Contains(val, "**") {
 			base := filepath.Base(main)
 			basenamePattern := strings.TrimPrefix(val, "**/")
-			matched2, err := hasGlobMatch(basenamePattern, base)
-			if err != nil {
-				return false, err
+			newreg, ok := regex[basenamePattern]
+			if ok && newreg != nil {
+				if newreg.MatchString(base) {
+					return true, nil
+				}
 			}
-			if matched2 {
-				return true, nil
-			}
+			//matched2, err := hasGlobMatch(basenamePattern, base)
+			//if err != nil {
+			//	return false, err
+			//}
+			//if matched2 {
+			//	return true, nil
+			//}
 		}
 	}
 
