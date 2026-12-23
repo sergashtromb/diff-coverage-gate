@@ -3,11 +3,11 @@ package report
 import (
 	"bytes"
 	"diff-coverage-gate/pkg/result"
-	"encoding/json"
-	"fmt"
 	"log"
 	"strconv"
 	"strings"
+
+	"github.com/goccy/go-json"
 
 	"github.com/alsmola/markdown"
 )
@@ -19,21 +19,30 @@ func MakeTextReport(conc result.Conclusion, globalPercent int) string {
 	var strBuilder strings.Builder
 	countPacks := len(conc.GStatus.ByPackage)
 	countUnPack := conc.GStatus.Detail.CountByStatus(result.Uncovered)
+
 	strBuilder.Grow(120 + (countPacks * 60) + (countUnPack * 60))
 
-	fmt.Fprintf(&strBuilder, "Diff coverage: %d%% (%v/%v changed executable lines)",
-		conc.GStatus.GStatus.CoverPercent, conc.GStatus.GStatus.Covered, conc.GStatus.GStatus.ChangeEx)
+	var buf [20]byte
+
+	strBuilder.WriteString("Diff coverage: ")
+	strBuilder.Write(strconv.AppendInt(buf[:0], int64(conc.GStatus.GStatus.CoverPercent), 10))
+	strBuilder.WriteString("% (")
+	strBuilder.Write(strconv.AppendInt(buf[:0], int64(conc.GStatus.GStatus.Covered), 10))
+	strBuilder.WriteString("/")
+	strBuilder.Write(strconv.AppendInt(buf[:0], int64(conc.GStatus.GStatus.ChangeEx), 10))
+	strBuilder.WriteString(" changed executable lines)")
 
 	strBuilder.WriteByte('\n')
 
-	var resultStr string
+	strBuilder.WriteString("Threshold: ")
+	strBuilder.Write(strconv.AppendInt(buf[:0], int64(globalPercent), 10))
+	strBuilder.WriteString("% - ")
 	if conc.Passed {
-		resultStr = "PASS ✅"
+		strBuilder.WriteString("PASS ✅")
 	} else {
-		resultStr = "FAIL ❌"
+		strBuilder.WriteString("FAIL ❌")
 	}
 
-	fmt.Fprintf(&strBuilder, "Threshold: %d%% - %v", globalPercent, resultStr)
 	strBuilder.WriteByte('\n')
 
 	if countPacks > 0 {
@@ -43,20 +52,27 @@ func MakeTextReport(conc result.Conclusion, globalPercent int) string {
 
 		for key, value := range conc.GStatus.ByPackage {
 
-			var res string
+			strBuilder.WriteString("  ")
+			strBuilder.WriteString(key)
+			strBuilder.WriteString(": ")
+			strBuilder.Write(strconv.AppendInt(buf[:0], int64(value.CoverPercent), 10))
+			strBuilder.WriteString("% (")
+			strBuilder.Write(strconv.AppendInt(buf[:0], int64(value.Covered), 10))
+			strBuilder.WriteByte('/')
+			strBuilder.Write(strconv.AppendInt(buf[:0], int64(value.ChangeEx), 10))
+			strBuilder.WriteString(") ")
+
 			check, ok := conc.PackagesPassed[key]
 			if !ok {
-				res = "↷"
+				strBuilder.WriteString("↷")
 			} else {
 				if check {
-					res = "✅"
+					strBuilder.WriteString("✅")
 				} else {
-					res = "❌"
+					strBuilder.WriteString("❌")
 				}
 			}
 
-			fmt.Fprintf(&strBuilder, "  %v: %d%% (%d/%d) %v",
-				key, value.CoverPercent, value.Covered, value.ChangeEx, res)
 			strBuilder.WriteByte('\n')
 		}
 
@@ -66,12 +82,15 @@ func MakeTextReport(conc result.Conclusion, globalPercent int) string {
 	if countUnPack > 0 {
 		strBuilder.WriteString("Uncovered lines:")
 		strBuilder.WriteByte('\n')
-		conc.GStatus.Detail.ForEach(func(name string, line int, status result.Status) {
-			if status == result.Uncovered {
-				fmt.Fprintf(&strBuilder, "  %v:%d", name, line)
+		for detail := range conc.GStatus.Detail.All() {
+			if detail.Status == result.Uncovered {
+				strBuilder.WriteString("  ")
+				strBuilder.WriteString(detail.Key)
+				strBuilder.WriteByte(':')
+				strBuilder.Write(strconv.AppendInt(buf[:0], int64(detail.Line), 10))
 				strBuilder.WriteByte('\n')
 			}
-		})
+		}
 		strBuilder.WriteByte('\n')
 	}
 
@@ -83,14 +102,13 @@ func MakeJSONReport(conc result.Conclusion, globalPercent int) []byte {
 	rep := result.Report{
 		Overall:   conc.GStatus.GStatus,
 		Passed:    conc.Passed,
-		Packages:  make(map[string]result.PackReport),
+		Packages:  make(map[string]result.PackReport, len(conc.GStatus.ByPackage)),
 		Threshold: globalPercent,
 	}
 
 	for key, value := range conc.GStatus.ByPackage {
 
-		passed, _ := conc.PackagesPassed[key]
-		rep.Packages[key] = result.NewPackReport(value, passed)
+		rep.Packages[key] = result.NewPackReport(value, conc.PackagesPassed[key])
 
 	}
 
@@ -104,7 +122,7 @@ func MakeJSONReport(conc result.Conclusion, globalPercent int) []byte {
 
 // 150 статика
 // 60 строки
-func MakeMDReport(conc result.Conclusion, globalPercent int, packPercent map[string]int) string {
+func MakeMDReportub(conc result.Conclusion, globalPercent int, packPercent map[string]int) string {
 
 	var buff bytes.Buffer
 	countPacks := len(conc.GStatus.ByPackage)
@@ -181,17 +199,101 @@ func MakeMDReport(conc result.Conclusion, globalPercent int, packPercent map[str
 			BulletList(
 				func() []string {
 					arr := make([]string, 0, countUnPack)
-					conc.GStatus.Detail.ForEach(func(name string, line int, status result.Status) {
-						if status == result.Uncovered {
-							arr = append(arr, "`"+name+":"+strconv.Itoa(line)+"`")
+					for detail := range conc.GStatus.Detail.All() {
+						if detail.Status == result.Uncovered {
+							arr = append(arr, "`"+detail.Key+":"+strconv.Itoa(detail.Line)+"`")
 						}
-					})
+					}
 					return arr
 				}()...,
 			)
 	}
 
 	return text.String()
+}
+
+func MakeMDReport(conc result.Conclusion, globalPercent int, packPercent map[string]int) string {
+
+	var builder strings.Builder
+	countPacks := len(conc.GStatus.ByPackage)
+	countUnPack := conc.GStatus.Detail.CountByStatus(result.Uncovered)
+	builder.Grow(150 + (countPacks * 60) + (countUnPack * 60))
+
+	var buff [20]byte
+
+	builder.WriteString("## Diff Coverage Report")
+	builder.WriteByte('\n')
+
+	if countPacks > 0 {
+		builder.WriteString("|Package|Coverage|Threshold|Status|")
+		builder.WriteByte('\n')
+		builder.WriteString("|---|---|---|---|")
+		builder.WriteByte('\n')
+		for key, value := range conc.GStatus.ByPackage {
+
+			builder.WriteByte('|')
+			builder.WriteString(key)
+			builder.WriteByte('|')
+			builder.Write(strconv.AppendInt(buff[:0], int64(value.CoverPercent), 10))
+			builder.WriteByte('%')
+			builder.WriteByte('|')
+
+			th, ok := packPercent[key]
+			if !ok {
+				th = 0
+			}
+			builder.Write(strconv.AppendInt(buff[:0], int64(th), 10))
+			builder.WriteByte('%')
+			builder.WriteByte('|')
+
+			passed, ok := conc.PackagesPassed[key]
+			if !ok {
+				builder.WriteString("↷")
+			} else {
+				if passed {
+					builder.WriteString("✅")
+				} else {
+					builder.WriteString("❌")
+				}
+			}
+			builder.WriteByte('|')
+			builder.WriteByte('\n')
+		}
+	}
+
+	builder.WriteString("**Overall: ")
+	builder.Write(strconv.AppendInt(buff[:0], int64(conc.GStatus.GStatus.CoverPercent), 10))
+	builder.WriteString("% (")
+	builder.Write(strconv.AppendInt(buff[:0], int64(conc.GStatus.GStatus.Covered), 10))
+	builder.WriteByte('/')
+	builder.Write(strconv.AppendInt(buff[:0], int64(conc.GStatus.GStatus.ChangeEx), 10))
+	builder.WriteString(") - ")
+	if conc.Passed {
+		builder.WriteString("PASS")
+	} else {
+		builder.WriteString("FAIL")
+	}
+	builder.WriteString("**")
+	builder.WriteByte('\n')
+
+	if countUnPack > 0 {
+
+		builder.WriteString("### Uncovered Lines")
+		builder.WriteByte('\n')
+
+		for detail := range conc.GStatus.Detail.All() {
+			if detail.Status == result.Uncovered {
+				builder.WriteString(" - `")
+				builder.WriteString(detail.Key)
+				builder.WriteByte(':')
+				builder.Write(strconv.AppendInt(buff[:0], int64(detail.Line), 10))
+				builder.WriteByte('`')
+				builder.WriteByte('\n')
+			}
+		}
+	}
+
+	return builder.String()
 }
 
 func MakeMDEmptyDiffReport() string {

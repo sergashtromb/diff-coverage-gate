@@ -4,6 +4,7 @@ go 1.27.2
 
 require (
 	github.com/alsmola/markdown v0.0.0-20240121225548-4236131f4e01 // indirect
+	github.com/goccy/go-json v0.12.0 // indirect
 	github.com/karrick/godirwalk v1.17.0 // indirect
 	github.com/mattn/go-runewidth v0.0.9 // indirect
 	github.com/olekukonko/tablewriter v0.0.5 // indirect

@@ -27,10 +27,14 @@ jobs:
           go-version-file: go.mod
 
       - name: Generate coverage
-        run: go test ./... -coverprofile=cover.out -covermode=atomic || true
+        run: go test ./... -coverprofile=cover.out -covermode=atomic
 
-      - name: Run Diff Coverage Gate
-        uses: sergashtromb/diff-coverage-gate@v2.0 # Укажите актуальную версию (тег) релиза
+      - name: Run Diff Coverage Gate (self-test)
+        uses: ./
         with:
-          args: --config .github/diff-cover-cf.yaml --md --json
+          version: v2.0
+          config-file: .github/diff-cover-cf.yaml
+          base: ${{ github.base_ref != '' && format('origin/{0}', github.base_ref) || 'origin/main' }}
+          generate-markdown: 'true'
+          generate-json: 'true'
   
