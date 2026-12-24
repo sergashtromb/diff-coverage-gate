@@ -141,7 +141,7 @@ runs:
       env:
         DIFF_COVER_CONFIG: ${{ inputs.config-file }}
         DIFF_COVER_BASE: ${{ inputs.base }}
-        DIFF_COVER_COVERAGE: ${{ inputs.coverage-file }}
+        DIFF_COVER_COVER: ${{ inputs.coverage-file }}
         DIFF_COVER_THRESHOLD: ${{ inputs.threshold }}
         DIFF_COVER_MD: ${{ inputs.generate-markdown }}
         DIFF_COVER_JSON: ${{ inputs.generate-json }}

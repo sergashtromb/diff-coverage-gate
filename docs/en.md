@@ -17,7 +17,7 @@ go build -o diff-coverage-gate .
 ### Using Go install
 
 ```bash
-go install diff-coverage-gate@latest
+go install github.com/sergashtromb/diff-coverage-gate@latest
 ```
 
 ---
@@ -147,19 +147,66 @@ jobs:
       - name: Set up Go
         uses: actions/setup-go@v5
         with:
-          go-version: '1.21'
+          go-version: '1.27'
 
       - name: Generate coverage
         run: go test ./... -coverprofile=cover.out -covermode=atomic
 
       - name: Run diff-coverage-gate
-        run: |
-          go run github.com/your-username/diff-coverage-gate@latest \
-            --threshold 80 \
-            --md \
-            --json
-        env:
-          GITHUB_STEP_SUMMARY: ${{ github.step_summary }}
+        uses: ./
+        with:
+          version: v4
+          base: ${{ github.base_ref != '' && format('origin/{0}', github.base_ref) || 'origin/main' }}
+          generate-markdown: 'true'
+          generate-json: 'true'
+```
+
+#### GitHub Action inputs
+
+When using the GitHub Action (`uses: ./`), the following inputs are available:
+
+| Input | Required | Default | Description |
+|-------|----------|---------|-------------|
+| `version` | yes | — | Version to download (e.g. `v4`, `latest`) |
+| `config-file` | no | `''` | Path to YAML config file (e.g. `.github/diff-cover-cf.yaml`) |
+| `base` | no | `''` | Base branch/commit for diff (overrides config `base`) |
+| `coverage-file` | no | `''` | Path to coverage profile (overrides config `cover`) |
+| `threshold` | no | `''` | Minimum coverage threshold (overrides config `threshold`) |
+| `generate-markdown` | no | `false` | Enable markdown summary for GitHub |
+| `generate-json` | no | `false` | Enable JSON report |
+
+#### Using with config file
+
+```yaml
+name: Diff Coverage Gate
+
+on: [pull_request]
+
+jobs:
+  coverage:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Set up Go
+        uses: actions/setup-go@v5
+        with:
+          go-version: '1.27'
+
+      - name: Generate coverage
+        run: go test ./... -coverprofile=cover.out -covermode=atomic
+
+      - name: Run diff-coverage-gate
+        uses: ./
+        with:
+          version: v4
+          config-file: .github/diff-cover-cf.yaml
+          base: ${{ github.base_ref != '' && format('origin/{0}', github.base_ref) || 'origin/main' }}
+          generate-markdown: 'true'
+          generate-json: 'true'
 ```
 
 ---
@@ -240,8 +287,12 @@ The `package_thresholds` field allows setting different coverage thresholds for 
 
 | Code | Meaning |
 |------|---------|
-| `0`  | Coverage threshold is met — PASS |
-| `1`  | Coverage threshold is NOT met — FAIL |
+| `0`  | Coverage threshold met — PASS, or no changed lines in diff |
+| `1`  | Coverage threshold NOT met — FAIL, or an error occurred (missing cover.out, git diff error, etc.) |
+
+### Empty diff behavior
+
+If the git diff contains no added or changed lines, the tool prints `No added and change lines` to stdout and exits with code `0`. When `--md` is enabled, an empty markdown summary is written to `$GITHUB_STEP_SUMMARY`.
 
 ---
 
@@ -265,7 +316,7 @@ Uncovered lines:
 
 ### JSON report
 
-Written to `diff_coverage_gate_<timestamp>.json` when `--json` flag is set or `generate_json_report: true` in YAML.
+Written to `diff_coverage_gate_<unix_epoch>.json` (e.g. `diff_coverage_gate_1703400000.json`) in the current working directory when `--json` flag is set or `generate_json_report: true` in YAML.
 
 ```json
 {
@@ -362,4 +413,4 @@ pkg/result depends on nothing (root package).
 
 ## License
 
-MIT
+[GNU AGPL v3](./LICENSE)

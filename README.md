@@ -29,14 +29,21 @@ go build -o diff-coverage-gate .
 
 | Code | Meaning |
 |------|---------|
-| `0` | Coverage threshold met — PASS |
-| `1` | Coverage threshold NOT met — FAIL |
+| `0` | Coverage threshold met — PASS, or no changed lines in diff |
+| `1` | Coverage threshold NOT met — FAIL, or an error occurred |
 
 ## Requirements
 
 - Go 1.27+
 - Git (for diff extraction)
 - A generated `cover.out` file (via `go test -coverprofile=cover.out`)
+
+## Exit Codes
+
+| Code | Meaning |
+|------|---------|
+| `0` | Coverage threshold met — PASS, or no changed lines in diff |
+| `1` | Coverage threshold NOT met — FAIL, or an error occurred |
 
 ## Issues
 
