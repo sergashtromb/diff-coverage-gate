@@ -69,10 +69,10 @@ runs:
         BIN="$BIN_DIR/diff-cover-gate"
 
         if [ "$OS" = "windows" ]; then
-          ASSET="diff-cover-gate_${OS}_${ARCH}.zip"
+          ASSET="diff-coverage-gate_${OS}_${ARCH}.zip"
           EXT="exe"
         else
-          ASSET="diff-cover-gate_${OS}_${ARCH}.tar.gz"
+          ASSET="diff-coverage-gate_${OS}_${ARCH}.tar.gz"
           EXT=""
         fi
 
