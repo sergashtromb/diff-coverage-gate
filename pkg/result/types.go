@@ -79,10 +79,6 @@ func NewLines() Lines {
 	return Lines{m: map[string]map[int]Status{}}
 }
 
-func NewLinesWithCap(cap int) Lines {
-	return Lines{m: make(map[string]map[int]Status, cap)}
-}
-
 func (l *Lines) Add(name string, line int, status Status) {
 
 	_, ok := l.m[name]
