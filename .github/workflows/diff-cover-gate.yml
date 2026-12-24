@@ -32,7 +32,7 @@ jobs:
       - name: Run Diff Coverage Gate (self-test)
         uses: ./
         with:
-          version: v2.0
+          version: v3
           config-file: .github/diff-cover-cf.yaml
           base: ${{ github.base_ref != '' && format('origin/{0}', github.base_ref) || 'origin/main' }}
           generate-markdown: 'true'
