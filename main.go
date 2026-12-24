@@ -39,6 +39,9 @@ func main() {
 
 	resDiff, err := diffParser.Parse(diff, config.ExcludePackages, config.ExcludeFiles, config.ComplRegex)
 	if err != nil {
+		if err == result.ErrInvalidArgs {
+			os.Exit(0)
+		}
 		os.Exit(1)
 	}
 
