@@ -17,7 +17,7 @@ go build -o diff-coverage-gate.exe .
 ### Установка через Go
 
 ```bash
-go install diff-coverage-gate@latest
+go install github.com/sergashtromb/diff-coverage-gate@latest
 ```
 
 ---
@@ -147,19 +147,66 @@ jobs:
       - name: Set up Go
         uses: actions/setup-go@v5
         with:
-          go-version: '1.21'
+          go-version: '1.27'
 
       - name: Generate coverage
         run: go test ./... -coverprofile=cover.out -covermode=atomic
 
       - name: Run diff-coverage-gate
-        run: |
-          go run github.com/your-username/diff-coverage-gate@latest \
-            --threshold 80 \
-            --md \
-            --json
-        env:
-          GITHUB_STEP_SUMMARY: ${{ github.step_summary }}
+        uses: ./
+        with:
+          version: v4
+          base: ${{ github.base_ref != '' && format('origin/{0}', github.base_ref) || 'origin/main' }}
+          generate-markdown: 'true'
+          generate-json: 'true'
+```
+
+#### Входы GitHub Action
+
+При использовании GitHub Action (`uses: ./`) доступны следующие входы:
+
+| Вход | Обязательный | По умолчанию | Описание |
+|------|--------------|--------------|----------|
+| `version` | да | — | Версия для скачивания (например, `v4`, `latest`) |
+| `config-file` | нет | `''` | Путь к YAML-файлу конфигурации (например, `.github/diff-cover-cf.yaml`) |
+| `base` | нет | `''` | Базовая ветка/коммит для diff (переопределяет `base` из конфига) |
+| `coverage-file` | нет | `''` | Путь к файлу покрытия (переопределяет `cover` из конфига) |
+| `threshold` | нет | `''` | Минимальный порог покрытия (переопределяет `threshold` из конфига) |
+| `generate-markdown` | нет | `false` | Включить markdown summary для GitHub |
+| `generate-json` | нет | `false` | Включить JSON отчёт |
+
+#### Использование с YAML-конфигом
+
+```yaml
+name: Diff Coverage Gate
+
+on: [pull_request]
+
+jobs:
+  coverage:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Set up Go
+        uses: actions/setup-go@v5
+        with:
+          go-version: '1.27'
+
+      - name: Generate coverage
+        run: go test ./... -coverprofile=cover.out -covermode=atomic
+
+      - name: Run diff-coverage-gate
+        uses: ./
+        with:
+          version: v4
+          config-file: .github/diff-cover-cf.yaml
+          base: ${{ github.base_ref != '' && format('origin/{0}', github.base_ref) || 'origin/main' }}
+          generate-markdown: 'true'
+          generate-json: 'true'
 ```
 
 ---
@@ -240,8 +287,12 @@ exclude:
 
 | Код | Значение |
 |-----|----------|
-| `0` | Порог покрытия достигнут — PASS |
-| `1` | Порог покрытия НЕ достигнут — FAIL |
+| `0` | Порог покрытия достигнут — PASS, либо нет изменённых строк в diff |
+| `1` | Порог покрытия НЕ достигнут — FAIL, либо произошла ошибка (отсутствие cover.out, ошибка git diff и т.д.) |
+
+### Поведение при пустом diff
+
+Если git diff не содержит добавленных или изменённых строк, инструмент выводит `No added and change lines` в stdout и завершается с кодом `0`. При включённом `--md` пустой markdown-отчёт записывается в `$GITHUB_STEP_SUMMARY`.
 
 ---
 
@@ -265,7 +316,7 @@ Uncovered lines:
 
 ### JSON-отчёт
 
-Записывается в файл `diff_coverage_gate_<timestamp>.json`, когда установлен флаг `--json` или `generate_json_report: true` в YAML.
+Записывается в файл `diff_coverage_gate_<unix_epoch>.json` (например, `diff_coverage_gate_1703400000.json`) в текущей рабочей директории, когда установлен флаг `--json` или `generate_json_report: true` в YAML.
 
 ```json
 {
@@ -362,4 +413,4 @@ pkg/result не зависит ни от кого (корневой пакет).
 
 ## Лицензия
 
-MIT
+[GNU AGPL v3](./LICENSE)
