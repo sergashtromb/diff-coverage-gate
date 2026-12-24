@@ -7,6 +7,7 @@ import (
 	"diff-coverage-gate/internal/gate"
 	"diff-coverage-gate/internal/matcher"
 	"diff-coverage-gate/internal/report"
+	"diff-coverage-gate/pkg/result"
 	"fmt"
 	"os"
 	"time"
@@ -30,6 +31,9 @@ func main() {
 	diffParser := diff.DiffParser{}
 	diff, err := diffParser.GetDiff(config.Base)
 	if err != nil {
+		if err == result.ErrInvalidArgs {
+			os.Exit(0)
+		}
 		os.Exit(1)
 	}
 
