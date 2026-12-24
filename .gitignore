@@ -21,6 +21,7 @@ coverage.xml
 *.coverprofile
 profile.cov
 *.archetype.md
+исправления.md
 # Dependency directories (remove the comment below to include it)
 # vendor/
 
@@ -30,7 +31,8 @@ go.work.sum
 
 # env file
 .env
-
+merge.go
+*.go.md
 
 /bench/profiles/
 /bench/repors/

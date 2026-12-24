@@ -2,34 +2,189 @@ name: 'Diff Coverage Gate'
 description: 'Checks test coverage for changed lines in Git diff'
 inputs:
   version:
-    description: 'Version of diff-coverage-gate to use (e.g. v0.1.0 or latest)'
-    required: false
-    default: 'latest'
-  args:
-    description: 'Arguments to pass to diff-coverage-gate'
+    description: 'Version of diff-coverage-gate to use (e.g. v0.1.0)'
+    required: true
+  config-file:
+    description: 'Path to YAML config file (e.g. .github/diff-cover-cf.yaml)'
     required: false
     default: ''
+  base:
+    description: 'Base branch/commit for diff (overrides config base)'
+    required: false
+    default: ''
+  coverage-file:
+    description: 'Path to coverage profile file (overrides config cover)'
+    required: false
+    default: ''
+  threshold:
+    description: 'Minimum coverage threshold percentage (overrides config threshold)'
+    required: false
+    default: ''
+  generate-markdown:
+    description: 'Enable markdown summary for GitHub (overrides config generate_markdown_summary)'
+    required: false
+    default: 'false'
+  generate-json:
+    description: 'Enable JSON report (overrides config generate_json_report)'
+    required: false
+    default: 'false'
 
 runs:
   using: 'composite'
   steps:
-    - name: Download and Run Diff Coverage Gate
+    - name: Prepare binary path
       shell: bash
       run: |
-        OS=$(uname -s | tr '[:upper:]' '[:lower:]')
-        ARCH=$(uname -m)
-        if [ "$ARCH" = "x86_64" ]; then ARCH="amd64"; fi
-        if [ "$ARCH" = "aarch64" ] || [ "$ARCH" = "arm64" ]; then ARCH="arm64"; fi
+        mkdir -p "$RUNNER_TEMP/diff-cover-gate"
+        echo "DIFF_COVER_BIN=$RUNNER_TEMP/diff-cover-gate/diff-cover-gate" >> "$GITHUB_ENV"
 
-        ASSET="diff-coverage-gate_${OS}_${ARCH}.tar.gz"
+    - name: Download diff-coverage-gate
+      shell: bash
+      run: |
+        set -euo pipefail
+
+        OS="$(uname -s | tr '[:upper:]' '[:lower:]')"
+        ARCH="$(uname -m)"
+
+        case "$ARCH" in
+          x86_64)   ARCH="amd64" ;;
+          aarch64|arm64) ARCH="arm64" ;;
+          *)
+            echo "::error::Unsupported architecture: $ARCH"
+            exit 1
+            ;;
+        esac
+
+        case "$OS" in
+          linux|darwin|windows) ;;
+          *)
+            echo "::error::Unsupported OS: $OS"
+            exit 1
+            ;;
+        esac
+
         REPO="sergashtromb/diff-coverage-gate"
+        VERSION="${{ inputs.version }}"
+        BIN_DIR="$RUNNER_TEMP/diff-cover-gate"
+        BIN="$BIN_DIR/diff-cover-gate"
 
-        if [ "${{ inputs.version }}" = "latest" ]; then
-          URL="https://github.com/${REPO}/releases/latest/download/${ASSET}"
+        if [ "$OS" = "windows" ]; then
+          ASSET="diff-cover-gate_${OS}_${ARCH}.zip"
+          EXT="exe"
         else
-          URL="https://github.com/${REPO}/releases/download/${{ inputs.version }}/${ASSET}"
+          ASSET="diff-cover-gate_${OS}_${ARCH}.tar.gz"
+          EXT=""
         fi
 
-        echo "Downloading from $URL"
-        curl -fsSL "$URL" | tar -xz diff-coverage-gate
-        ./diff-coverage-gate ${{ inputs.args }}
+        if [ "${VERSION}" = "latest" ]; then
+          URL="https://github.com/${REPO}/releases/latest/download/${ASSET}"
+        else
+          URL="https://github.com/${REPO}/releases/download/${VERSION}/${ASSET}"
+        fi
+
+        echo "Downloading $ASSET from $URL ..."
+        curl -fsSL "$URL" -o "$BIN_DIR/${ASSET}"
+
+        echo "Extracting ..."
+        if [ "$OS" = "windows" ]; then
+          unzip -o "$BIN_DIR/${ASSET}" -d "$BIN_DIR"
+        else
+          tar -xzf "$BIN_DIR/${ASSET}" -C "$BIN_DIR"
+        fi
+
+        BIN_FILE="${BIN}.${EXT}"
+        if [ ! -f "$BIN_FILE" ]; then
+          echo "::error::Binary not found after extraction: ${BIN_FILE}"
+          exit 1
+        fi
+
+        if [ "$OS" != "windows" ]; then
+          chmod +x "$BIN_FILE"
+        fi
+
+        echo "Binary ready: $BIN_FILE"
+
+    - name: Verify SHA256
+      shell: bash
+      run: |
+        set -euo pipefail
+
+        REPO="sergashtromb/diff-coverage-gate"
+        VERSION="${{ inputs.version }}"
+        BIN_DIR="$RUNNER_TEMP/diff-cover-gate"
+
+        OS="$(uname -s | tr '[:upper:]' '[:lower:]')"
+        if [ "$OS" = "windows" ]; then
+          CHECKSUM_FILE="${BIN_DIR}/checksums.txt"
+          curl -fsSL "https://github.com/${REPO}/releases/download/${VERSION}/checksums.txt" -o "$CHECKSUM_FILE"
+          EXPECTED=$(grep "diff-cover-gate.exe" "$CHECKSUM_FILE" | awk '{print $1}')
+          ACTUAL=$(CertUtil -hashfile "${BIN_DIR}/diff-cover-gate.exe" SHA256 | grep -v "CertUtil" | grep -v "SHA256" | tr -d ' ' | head -1)
+          if [ "$EXPECTED" != "$ACTUAL" ]; then
+            echo "::error::SHA256 mismatch for diff-cover-gate.exe"
+            echo "  expected: $EXPECTED"
+            echo "  actual:   $ACTUAL"
+            exit 1
+          fi
+          echo "SHA256 verified for diff-cover-gate.exe"
+        else
+          CHECKSUM_FILE="${BIN_DIR}/checksums.txt"
+          curl -fsSL "https://github.com/${REPO}/releases/download/${VERSION}/checksums.txt" -o "$CHECKSUM_FILE"
+          (cd "$BIN_DIR" && sha256sum -c checksums.txt)
+          echo "SHA256 verified"
+        fi
+
+    - name: Run diff-cover-gate
+      shell: bash
+      env:
+        DIFF_COVER_CONFIG: ${{ inputs.config-file }}
+        DIFF_COVER_BASE: ${{ inputs.base }}
+        DIFF_COVER_COVERAGE: ${{ inputs.coverage-file }}
+        DIFF_COVER_THRESHOLD: ${{ inputs.threshold }}
+        DIFF_COVER_MD: ${{ inputs.generate-markdown }}
+        DIFF_COVER_JSON: ${{ inputs.generate-json }}
+      run: |
+        set -euo pipefail
+
+        BIN="${DIFF_COVER_BIN}"
+        if [ ! -f "$BIN" ] && [ -f "${BIN}.exe" ]; then
+          BIN="${BIN}.exe"
+        fi
+
+        if [ ! -f "$BIN" ]; then
+          echo "::error::Binary not found at $BIN"
+          exit 1
+        fi
+
+        args=()
+
+        if [ -n "${DIFF_COVER_CONFIG:-}" ]; then
+          args+=("--config" "$DIFF_COVER_CONFIG")
+        fi
+
+        if [ -n "${DIFF_COVER_BASE:-}" ]; then
+          args+=("--base" "$DIFF_COVER_BASE")
+        fi
+
+        if [ -n "${DIFF_COVER_COVERAGE:-}" ]; then
+          args+=("--cover" "$DIFF_COVER_COVERAGE")
+        fi
+
+        if [ -n "${DIFF_COVER_THRESHOLD:-}" ]; then
+          args+=("--threshold" "$DIFF_COVER_THRESHOLD")
+        fi
+
+        if [ "${DIFF_COVER_MD:-false}" = "true" ]; then
+          args+=("--md")
+        fi
+
+        if [ "${DIFF_COVER_JSON:-false}" = "true" ]; then
+          args+=("--json")
+        fi
+
+        if [ ${#args[@]} -gt 0 ]; then
+          echo "Running $BIN with args: ${args[*]}"
+          "$BIN" "${args[@]}"
+        else
+          echo "Running $BIN (no args)"
+          "$BIN"
+        fi

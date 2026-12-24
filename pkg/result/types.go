@@ -3,6 +3,7 @@
 package result
 
 import (
+	"iter"
 	"path/filepath"
 	"strings"
 )
@@ -64,12 +65,22 @@ type LinesStatus struct {
 	CoverPercent    int `json:"cover_percent"`
 }
 
+type LineDetail struct {
+	Key    string
+	Line   int
+	Status Status
+}
+
 type Lines struct {
 	m map[string]map[int]Status
 }
 
 func NewLines() Lines {
 	return Lines{m: map[string]map[int]Status{}}
+}
+
+func NewLinesWithCap(cap int) Lines {
+	return Lines{m: make(map[string]map[int]Status, cap)}
 }
 
 func (l *Lines) Add(name string, line int, status Status) {
@@ -105,6 +116,18 @@ func (l *Lines) ForEach(fn func(name string, line int, status Status)) {
 	for key, data := range l.m {
 		for line, stats := range data {
 			fn(key, line, stats)
+		}
+	}
+}
+
+func (l *Lines) All() iter.Seq[LineDetail] {
+	return func(yield func(LineDetail) bool) {
+		for key, data := range l.m {
+			for line, stats := range data {
+				if !yield(LineDetail{Key: key, Line: line, Status: stats}) {
+					return
+				}
+			}
 		}
 	}
 }
