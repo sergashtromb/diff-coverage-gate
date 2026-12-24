@@ -2,7 +2,7 @@ name: 'Diff Coverage Gate'
 description: 'Checks test coverage for changed lines in Git diff'
 inputs:
   version:
-    description: 'Version of diff-coverage-gate to use (e.g. v0.1.0)'
+    description: 'Version of diff-coverage-gate to use (e.g. v3)'
     required: true
   config-file:
     description: 'Path to YAML config file (e.g. .github/diff-cover-cf.yaml)'
@@ -35,8 +35,8 @@ runs:
     - name: Prepare binary path
       shell: bash
       run: |
-        mkdir -p "$RUNNER_TEMP/diff-cover-gate"
-        echo "DIFF_COVER_BIN=$RUNNER_TEMP/diff-cover-gate/diff-cover-gate" >> "$GITHUB_ENV"
+        mkdir -p "$RUNNER_TEMP/diff-coverage-gate"
+        echo "DIFF_COVER_BIN=$RUNNER_TEMP/diff-coverage-gate/diff-coverage-gate" >> "$GITHUB_ENV"
 
     - name: Download diff-coverage-gate
       shell: bash
@@ -47,7 +47,7 @@ runs:
         ARCH="$(uname -m)"
 
         case "$ARCH" in
-          x86_64)   ARCH="amd64" ;;
+          x86_64) ARCH="amd64" ;;
           aarch64|arm64) ARCH="arm64" ;;
           *)
             echo "::error::Unsupported architecture: $ARCH"
@@ -65,23 +65,24 @@ runs:
 
         REPO="sergashtromb/diff-coverage-gate"
         VERSION="${{ inputs.version }}"
-        BIN_DIR="$RUNNER_TEMP/diff-cover-gate"
-        BIN="$BIN_DIR/diff-cover-gate"
+        BIN_DIR="$RUNNER_TEMP/diff-coverage-gate"
+        BIN="$BIN_DIR/diff-coverage-gate"
 
         if [ "$OS" = "windows" ]; then
           ASSET="diff-coverage-gate_${OS}_${ARCH}.zip"
-          EXT="exe"
+          EXT=".exe"
         else
           ASSET="diff-coverage-gate_${OS}_${ARCH}.tar.gz"
           EXT=""
         fi
 
         if [ "${VERSION}" = "latest" ]; then
-          URL="https://github.com/${REPO}/releases/latest/download/${ASSET}"
+          URL="https://github.com{REPO}/releases/latest/download/${ASSET}"
         else
-          URL="https://github.com/${REPO}/releases/download/${VERSION}/${ASSET}"
+          URL="https://github.com{REPO}/releases/download/${VERSION}/${ASSET}"
         fi
 
+        echo "ASSET=${ASSET}" >> "$GITHUB_ENV"
         echo "Downloading $ASSET from $URL ..."
         curl -fsSL "$URL" -o "$BIN_DIR/${ASSET}"
 
@@ -92,9 +93,10 @@ runs:
           tar -xzf "$BIN_DIR/${ASSET}" -C "$BIN_DIR"
         fi
 
-        BIN_FILE="${BIN}.${EXT}"
+        BIN_FILE="${BIN}${EXT}"
         if [ ! -f "$BIN_FILE" ]; then
           echo "::error::Binary not found after extraction: ${BIN_FILE}"
+          ls -la "$BIN_DIR"
           exit 1
         fi
 
@@ -111,29 +113,30 @@ runs:
 
         REPO="sergashtromb/diff-coverage-gate"
         VERSION="${{ inputs.version }}"
-        BIN_DIR="$RUNNER_TEMP/diff-cover-gate"
+        BIN_DIR="$RUNNER_TEMP/diff-coverage-gate"
+        CHECKSUM_FILE="${BIN_DIR}/checksums.txt"
 
-        OS="$(uname -s | tr '[:upper:]' '[:lower:]')"
-        if [ "$OS" = "windows" ]; then
-          CHECKSUM_FILE="${BIN_DIR}/checksums.txt"
-          curl -fsSL "https://github.com/${REPO}/releases/download/${VERSION}/checksums.txt" -o "$CHECKSUM_FILE"
-          EXPECTED=$(grep "diff-cover-gate.exe" "$CHECKSUM_FILE" | awk '{print $1}')
-          ACTUAL=$(CertUtil -hashfile "${BIN_DIR}/diff-cover-gate.exe" SHA256 | grep -v "CertUtil" | grep -v "SHA256" | tr -d ' ' | head -1)
-          if [ "$EXPECTED" != "$ACTUAL" ]; then
-            echo "::error::SHA256 mismatch for diff-cover-gate.exe"
-            echo "  expected: $EXPECTED"
-            echo "  actual:   $ACTUAL"
-            exit 1
-          fi
-          echo "SHA256 verified for diff-cover-gate.exe"
+        if [ "${VERSION}" = "latest" ]; then
+          curl -fsSL "https://github.com{REPO}/releases/latest/download/checksums.txt" -o "$CHECKSUM_FILE"
         else
-          CHECKSUM_FILE="${BIN_DIR}/checksums.txt"
-          curl -fsSL "https://github.com/${REPO}/releases/download/${VERSION}/checksums.txt" -o "$CHECKSUM_FILE"
-          (cd "$BIN_DIR" && sha256sum -c checksums.txt)
-          echo "SHA256 verified"
+          curl -fsSL "https://github.com{REPO}/releases/download/${VERSION}/checksums.txt" -o "$CHECKSUM_FILE"
         fi
 
-    - name: Run diff-cover-gate
+        cd "$BIN_DIR"
+        OS="$(uname -s | tr '[:upper:]' '[:lower:]')"
+        if [ "$OS" = "windows" ]; then
+          EXPECTED=$(grep "${ASSET}" "$CHECKSUM_FILE" | awk '{print $1}')
+          ACTUAL=$(CertUtil -hashfile "${BIN_DIR}/${ASSET}" SHA256 | grep -v "CertUtil" | grep -v "SHA256" | tr -d ' \r' | head -1)
+          if [ "${EXPECTED,,}" != "${ACTUAL,,}" ]; then
+            echo "::error::SHA256 mismatch for ${ASSET}"
+            exit 1
+          fi
+        else
+          grep "${ASSET}" "$CHECKSUM_FILE" | sha256sum -c -
+        fi
+        echo "SHA256 verified for ${ASSET}"
+
+    - name: Run diff-coverage-gate
       shell: bash
       env:
         DIFF_COVER_CONFIG: ${{ inputs.config-file }}
@@ -181,10 +184,5 @@ runs:
           args+=("--json")
         fi
 
-        if [ ${#args[@]} -gt 0 ]; then
-          echo "Running $BIN with args: ${args[*]}"
-          "$BIN" "${args[@]}"
-        else
-          echo "Running $BIN (no args)"
-          "$BIN"
-        fi
+        echo "Running $BIN with args: ${args[*]:-}"
+        "$BIN" "${args[@]}"
