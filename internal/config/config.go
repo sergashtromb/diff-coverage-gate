@@ -261,7 +261,12 @@ func Init() (Config, error) {
 	cfg.ComplRegex = map[string]*regexp.Regexp{}
 
 	for _, val := range cfg.ExcludeFiles {
-		cfg.ComplRegex[val] = regexp.MustCompile(result.ConvertPattern(val))
+		reg, err := regexp.Compile(result.ConvertPattern(val))
+		if err != nil {
+			fmt.Printf("fail compiler regex, err%v\n", err)
+			return Config{}, err
+		}
+		cfg.ComplRegex[val] = reg
 	}
 
 	return cfg, nil
